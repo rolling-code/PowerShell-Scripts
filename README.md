@@ -1,81 +1,81 @@
 # PowerShell-Scripts
-A collection of PowerShell scripts and Python 馃悕 utilities for security validation, administration, reporting, Microsoft Entra ID, Azure, Microsoft 365, and on-premises Active Directory.
+A collection of PowerShell scripts and Python utilities for security validation, administration, reporting, Microsoft Entra ID, Azure, Microsoft 365, and on-premises Active Directory.
 
 ## Folder Structure
 
 Entries with documentation in this README jump to the corresponding section below. Entries without a dedicated description open the source file directly.
 
 - **PowerShell-Scripts/**
-  - 馃搨 **[generic/](#section-generic-directory)**
-    - [Help](#base64toolps1) 路 [Base64Tool.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Base64Tool.ps1)
-    - [Help](#test-feeds3ps1) 路 [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
-    - [Help](#check-artexsetup-v110ps1) 路 [Check-ArtexSetup-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup-v1.1.0.ps1)
-    - [Help](#start-artexwebassessment-v110ps1) 路 [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
-    - [Help](#domains2ipsipv4onlyps1) 路 [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
-    - [Help](#disablewindowsdefenderps1) 路 [DisableWindowsDefender.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/DisableWindowsDefender.ps1)
-    - [Help](#kickoffps1) 路 [kickoff.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/kickoff.ps1)
-    - [Help](#invoke-cveriskassessmentps1) 路 [Invoke-CveRiskAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-CveRiskAssessment.ps1)
-    - [Help](#invoke-peedeeeffpdftriage-v151ps1) 路 [Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1)
-    - [Help](#setadaptormetricwired_highestps1) 路 [SetAdaptorMetricWired_Highest.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SetAdaptorMetricWired_Highest.ps1)
-    - [Help](#crt_enumps1) 路 [crt_enum.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/crt_enum.ps1)
-    - [Help](#set-dynamicnrptdomainblockps1) 路 [generic/Set-DynamicNrptDomainBlock.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-DynamicNrptDomainBlock.ps1)
-    - [Help](#wp-cve-validatorps1) 路 [WP-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/WP-CVE-Validator.ps1)
-    - [Help](#ssh-cve-validatorps1) 路 [SSH-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
-    - [Help](#nginx-cve-validator-v210ps1) 路 [NGINX-CVE-Validator-v2.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
-    - [Help](#assetattributionengine-v210psm1) 路 [AssetAttributionEngine-v2.1.0.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine-v2.1.0.psm1)
-    - [Help](#test-githubrepositorysecurityps1) 路 [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
-    - [Help](#invoke-pythonrepositorysecurityscanps1) 路 [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
-  - 馃搨 **[Azure Active Directory/](#section-azure-active-directory)**
-    - [Help](#get_az_tokenps1) 路 [get_az_token.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_az_token.ps1)
-    - [Help](#aadinternals_audit6ps1) 路 [aadinternals_audit6.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/aadinternals_audit6.ps1)
-    - [Help](#get_policiesps1) 路 [get_policies.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_policies.ps1)
-    - [Help](#grant_consent_msgraphps1) 路 [grant_consent_MSGraph.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/grant_consent_MSGraph.ps1)
-    - [Help](#sendmailpy) 路 [sendmail.py](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/sendmail.py)
-    - [Help](#check-allpowerfulazureperms3ps1) 路 [Check-AllPowerfulAzurePerms3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Check-AllPowerfulAzurePerms3.ps1)
-    - [Help](#enum_entra_adminsps1) 路 [enum_entra_admins.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/enum_entra_admins.ps1)
-    - [Help](#find_disabled_accountsps1) 路 [find_disabled_accounts.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/find_disabled_accounts.ps1)
-    - [Help](#watch-azautomationrunbookjobps1) 路 [Watch-AzAutomationRunbookJob.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Watch-AzAutomationRunbookJob.ps1)
-    - [Help](#audit-allusersrolepermsps1) 路 [Audit-AllUsersRolePerms.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-AllUsersRolePerms.ps1)
-    - [Help](#get-disableduserslicensesps1) 路 [Get-DisabledUsersLicenses.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-DisabledUsersLicenses.ps1)
-    - [Help](#removem365licensesfromdisabledusersps1) 路 [RemoveM365LicensesfromDisabledUsers.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/RemoveM365LicensesfromDisabledUsers.ps1)
-    - [Help](#inspect-azwebappsecurity-consolidatedps1) 路 [Inspect-AzWebAppSecurity-Consolidated.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Inspect-AzWebAppSecurity-Consolidated.ps1)
-    - [Help](#audit-neversucceedingmailforwardingrulesps1) 路 [Audit-NeverSucceedingMailForwardingRules.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-NeverSucceedingMailForwardingRules.ps1)
-    - [Help](#review-teamslifecyclecleanupcandidatesps1) 路 [Review-TeamsLifecycleCleanupCandidates.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Review-TeamsLifecycleCleanupCandidates.ps1)
-    - [Help](#report-inactiveguestusers-150daysps1) 路 [Report-InactiveGuestUsers-150Days.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Report-InactiveGuestUsers-150Days.ps1)
-    - [Help](#get-azurestorageanonymousaccessps1) 路 [Get-AzureStorageAnonymousAccess.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-AzureStorageAnonymousAccess.ps1)
-    - [Help](#test-azureblobanonymousendpointsps1) 路 [Test-AzureBlobAnonymousEndpoints.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Test-AzureBlobAnonymousEndpoints.ps1)
-    - [Help](#test-entratokenprotectionpoliciesps1) 路 [Test-EntraTokenProtectionPolicies.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Test-EntraTokenProtectionPolicies.ps1)
-    - [Help](#get-entraapplicationgovernanceassessmentps1) 路 [Get-EntraApplicationGovernanceAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-EntraApplicationGovernanceAssessment.ps1)
-    - [Help](#bulkmultipermexploitabilityps1) 路 [BulkMultiPermExploitability.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/BulkMultiPermExploitability.ps1)
-    - [Help](#profile-appps1) 路 [Profile-App.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Profile-App.ps1)
-    - [Help](#audit-appdelegationrisksps1) 路 [Audit-AppDelegationRisks.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-AppDelegationRisks.ps1)
-    - [Help](#new-multitenantoauthconsenttrainingurlps1) 路 [New-MultiTenantOAuthConsentTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-MultiTenantOAuthConsentTrainingUrl.ps1)
-    - [Help](#new-oauthredirectmismatchtrainingurlps1) 路 [New-OAuthRedirectMismatchTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-OAuthRedirectMismatchTrainingUrl.ps1)
-    - [Help](#new-orgonlyoauthconsenttrainingurlps1) 路 [New-OrgOnlyOAuthConsentTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-OrgOnlyOAuthConsentTrainingUrl.ps1)
-  - 馃搨 **[On-Prem Active Directory/](#section-on-prem-active-directory)**
-    - [Help](#get-adprincipalpermissionsps1) 路 [Get-AdPrincipalPermissions.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/Get-AdPrincipalPermissions.ps1)
-    - [Help](#delegated_rightsps1) 路 [delegated_rights.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/delegated_rights.ps1)
-    - [Help](#servers_get_smbps1) 路 [servers_get_smb.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/servers_get_smb.ps1)
-    - [Help](#gpo_delegation_check2ps1) 路 [gpo_delegation_check2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/gpo_delegation_check2.ps1)
-    - [Help](#whois_islocal_admin2ps1) 路 [whois_islocal_admin2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/whois_islocal_admin2.ps1)
-    - [Help](#check_blank_password_usersps1) 路 [check_blank_password_users.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_blank_password_users.ps1)
-    - [Help](#check_pssession_blank_passwords2ps1) 路 [check_PSSession_blank_passwords2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_PSSession_blank_passwords2.ps1)
-    - [Help](#check_smb_settings_all_domain_joined_pc_using_ps_remotingps1) 路 [check_smb_settings_all_domain_joined_pc_using_ps_remoting.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_smb_settings_all_domain_joined_pc_using_ps_remoting.ps1)
-    - [Help](#check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registryps1) 路 [check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registry.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registry.ps1)
-    - [Help](#inactive_usersps1) 路 [inactive_users.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/inactive_users.ps1)
-    - [Help](#is_ldap_signing_enabledps1) 路 [is_ldap_signing_enabled.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/is_ldap_signing_enabled.ps1)
-    - [Help](#replicate_permissionsps1) 路 [replicate_permissions.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/replicate_permissions.ps1)
-    - [Help](#replicated_rights2ps1) 路 [replicated_rights2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/replicated_rights2.ps1)
-    - [Help](#setnopreauthps1) 路 [setNoPreauth.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/setNoPreauth.ps1)
-    - [Help](#ad_audit_scriptps1) 路 [AD_Audit_Script.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/AD_Audit_Script.ps1)
-    - [Help](#gpoaclauditps1) 路 [GpoAclAudit.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/GpoAclAudit.ps1)
-    - [Help](#getusersandtheirmanagedbymachinesps1) 路 [GetUsersAndTheirManagedByMachines.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/GetUsersAndTheirManagedByMachines.ps1)
-    - [Help](#test_shares_read_writeps1) 路 [test_shares_read_write.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/test_shares_read_write.ps1)
-    - [Help](#analyze_gpo3ps1) 路 [analyze_gpo3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/analyze_gpo3.ps1)
-    - [Help](#lan_audit_full2ps1) 路 [lan_audit_full2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/lan_audit_full2.ps1)
-    - [Help](#checkwritableattributesaduserspyps1) 路 [CheckWritableAttributesADUsers.py](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/CheckWritableAttributesADUsers.py)
-    - [Help](#checkwritableattributesaduserspyps1) 路 [CheckWritableAttributesADUsers.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/CheckWritableAttributesADUsers.ps1)
-    - [Help](#test-addnslowprivwriteps1) 路 [Test-ADDnsLowPrivWrite.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/Test-ADDnsLowPrivWrite.ps1)
+  - **[Folder: generic/](#section-generic-directory)**
+    - [Help](#base64toolps1) | [Base64Tool.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Base64Tool.ps1)
+    - [Help](#test-feeds3ps1) | [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
+    - [Help](#check-artexsetup-v110ps1) | [Check-ArtexSetup-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup-v1.1.0.ps1)
+    - [Help](#start-artexwebassessment-v110ps1) | [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
+    - [Help](#domains2ipsipv4onlyps1) | [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
+    - [Help](#disablewindowsdefenderps1) | [DisableWindowsDefender.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/DisableWindowsDefender.ps1)
+    - [Help](#kickoffps1) | [kickoff.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/kickoff.ps1)
+    - [Help](#invoke-cveriskassessmentps1) | [Invoke-CveRiskAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-CveRiskAssessment.ps1)
+    - [Help](#invoke-peedeeeffpdftriage-v151ps1) | [Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1)
+    - [Help](#setadaptormetricwired_highestps1) | [SetAdaptorMetricWired_Highest.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SetAdaptorMetricWired_Highest.ps1)
+    - [Help](#crt_enumps1) | [crt_enum.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/crt_enum.ps1)
+    - [Help](#set-dynamicnrptdomainblockps1) | [Set-DynamicNrptDomainBlock.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-DynamicNrptDomainBlock.ps1)
+    - [Help](#wp-cve-validatorps1) | [WP-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/WP-CVE-Validator.ps1)
+    - [Help](#ssh-cve-validatorps1) | [SSH-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
+    - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
+    - [Help](#assetattributionengine-v210psm1) | [AssetAttributionEngine-v2.1.0.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine-v2.1.0.psm1)
+    - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
+    - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
+  - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
+    - [Help](#get_az_tokenps1) | [get_az_token.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_az_token.ps1)
+    - [Help](#aadinternals_audit6ps1) | [aadinternals_audit6.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/aadinternals_audit6.ps1)
+    - [Help](#get_policiesps1) | [get_policies.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_policies.ps1)
+    - [Help](#grant_consent_msgraphps1) | [grant_consent_MSGraph.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/grant_consent_MSGraph.ps1)
+    - [Help](#sendmailpy) | [sendmail.py](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/sendmail.py)
+    - [Help](#check-allpowerfulazureperms3ps1) | [Check-AllPowerfulAzurePerms3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Check-AllPowerfulAzurePerms3.ps1)
+    - [Help](#enum_entra_adminsps1) | [enum_entra_admins.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/enum_entra_admins.ps1)
+    - [Help](#find_disabled_accountsps1) | [find_disabled_accounts.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/find_disabled_accounts.ps1)
+    - [Help](#watch-azautomationrunbookjobps1) | [Watch-AzAutomationRunbookJob.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Watch-AzAutomationRunbookJob.ps1)
+    - [Help](#audit-allusersrolepermsps1) | [Audit-AllUsersRolePerms.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-AllUsersRolePerms.ps1)
+    - [Help](#get-disableduserslicensesps1) | [Get-DisabledUsersLicenses.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-DisabledUsersLicenses.ps1)
+    - [Help](#removem365licensesfromdisabledusersps1) | [RemoveM365LicensesfromDisabledUsers.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/RemoveM365LicensesfromDisabledUsers.ps1)
+    - [Help](#inspect-azwebappsecurity-consolidatedps1) | [Inspect-AzWebAppSecurity-Consolidated.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Inspect-AzWebAppSecurity-Consolidated.ps1)
+    - [Help](#audit-neversucceedingmailforwardingrulesps1) | [Audit-NeverSucceedingMailForwardingRules.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-NeverSucceedingMailForwardingRules.ps1)
+    - [Help](#review-teamslifecyclecleanupcandidatesps1) | [Review-TeamsLifecycleCleanupCandidates.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Review-TeamsLifecycleCleanupCandidates.ps1)
+    - [Help](#report-inactiveguestusers-150daysps1) | [Report-InactiveGuestUsers-150Days.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Report-InactiveGuestUsers-150Days.ps1)
+    - [Help](#get-azurestorageanonymousaccessps1) | [Get-AzureStorageAnonymousAccess.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-AzureStorageAnonymousAccess.ps1)
+    - [Help](#test-azureblobanonymousendpointsps1) | [Test-AzureBlobAnonymousEndpoints.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Test-AzureBlobAnonymousEndpoints.ps1)
+    - [Help](#test-entratokenprotectionpoliciesps1) | [Test-EntraTokenProtectionPolicies.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Test-EntraTokenProtectionPolicies.ps1)
+    - [Help](#get-entraapplicationgovernanceassessmentps1) | [Get-EntraApplicationGovernanceAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Get-EntraApplicationGovernanceAssessment.ps1)
+    - [Help](#bulkmultipermexploitabilityps1) | [BulkMultiPermExploitability.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/BulkMultiPermExploitability.ps1)
+    - [Help](#profile-appps1) | [Profile-App.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Profile-App.ps1)
+    - [Help](#audit-appdelegationrisksps1) | [Audit-AppDelegationRisks.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/Audit-AppDelegationRisks.ps1)
+    - [Help](#new-multitenantoauthconsenttrainingurlps1) | [New-MultiTenantOAuthConsentTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-MultiTenantOAuthConsentTrainingUrl.ps1)
+    - [Help](#new-oauthredirectmismatchtrainingurlps1) | [New-OAuthRedirectMismatchTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-OAuthRedirectMismatchTrainingUrl.ps1)
+    - [Help](#new-orgonlyoauthconsenttrainingurlps1) | [New-OrgOnlyOAuthConsentTrainingUrl.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/New-OrgOnlyOAuthConsentTrainingUrl.ps1)
+  - **[Folder: On-Prem Active Directory/](#section-on-prem-active-directory)**
+    - [Help](#get-adprincipalpermissionsps1) | [Get-AdPrincipalPermissions.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/Get-AdPrincipalPermissions.ps1)
+    - [Help](#delegated_rightsps1) | [delegated_rights.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/delegated_rights.ps1)
+    - [Help](#servers_get_smbps1) | [servers_get_smb.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/servers_get_smb.ps1)
+    - [Help](#gpo_delegation_check2ps1) | [gpo_delegation_check2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/gpo_delegation_check2.ps1)
+    - [Help](#whois_islocal_admin2ps1) | [whois_islocal_admin2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/whois_islocal_admin2.ps1)
+    - [Help](#check_blank_password_usersps1) | [check_blank_password_users.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_blank_password_users.ps1)
+    - [Help](#check_pssession_blank_passwords2ps1) | [check_PSSession_blank_passwords2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_PSSession_blank_passwords2.ps1)
+    - [Help](#check_smb_settings_all_domain_joined_pc_using_ps_remotingps1) | [check_smb_settings_all_domain_joined_pc_using_ps_remoting.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_smb_settings_all_domain_joined_pc_using_ps_remoting.ps1)
+    - [Help](#check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registryps1) | [check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registry.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/check_smb_settings_all_domain_joined_pc_using_wmi_and_remote_registry.ps1)
+    - [Help](#inactive_usersps1) | [inactive_users.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/inactive_users.ps1)
+    - [Help](#is_ldap_signing_enabledps1) | [is_ldap_signing_enabled.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/is_ldap_signing_enabled.ps1)
+    - [Help](#replicate_permissionsps1) | [replicate_permissions.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/replicate_permissions.ps1)
+    - [Help](#replicated_rights2ps1) | [replicated_rights2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/replicated_rights2.ps1)
+    - [Help](#setnopreauthps1) | [setNoPreauth.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/setNoPreauth.ps1)
+    - [Help](#ad_audit_scriptps1) | [AD_Audit_Script.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/AD_Audit_Script.ps1)
+    - [Help](#gpoaclauditps1) | [GpoAclAudit.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/GpoAclAudit.ps1)
+    - [Help](#getusersandtheirmanagedbymachinesps1) | [GetUsersAndTheirManagedByMachines.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/GetUsersAndTheirManagedByMachines.ps1)
+    - [Help](#test_shares_read_writeps1) | [test_shares_read_write.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/test_shares_read_write.ps1)
+    - [Help](#analyze_gpo3ps1) | [analyze_gpo3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/analyze_gpo3.ps1)
+    - [Help](#lan_audit_full2ps1) | [lan_audit_full2.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/lan_audit_full2.ps1)
+    - [Help](#checkwritableattributesaduserspyps1) | [CheckWritableAttributesADUsers.py](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/CheckWritableAttributesADUsers.py)
+    - [Help](#checkwritableattributesaduserspyps1) | [CheckWritableAttributesADUsers.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/CheckWritableAttributesADUsers.ps1)
+    - [Help](#test-addnslowprivwriteps1) | [Test-ADDnsLowPrivWrite.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/On-Prem%20Active%20Directory/Test-ADDnsLowPrivWrite.ps1)
 
 
 ## Usage
@@ -113,13 +113,13 @@ Review each script's comment-based help, parameters, prerequisites, and safety n
 - Scripts are organized by domain (e.g., Azure AD, On-Prem AD).
 - Contributions and suggestions are welcome!
 
-## 鈹€鈹€ 馃搨 Section: Azure Active Directory 鈹€鈹€
+## --  Section: Azure Active Directory --
 ---
 ### `Check-AllPowerfulAzurePerms3.ps1`
 A series of insightful articles on cloud permissions was recently published by Sonrai Security:
 https://sonraisecurity.com/blog/powerful-cloud-permissions-you-should-know-part-1/
 
-I gathered all the Azure permissions they highlighted and wrote a PowerShell script to validate them in my environment. Automating these checks enables the operations team (validates the current user鈥檚 permissions) to:
+I gathered all the Azure permissions they highlighted and wrote a PowerShell script to validate them in my environment. Automating these checks enables the operations team (validates the current user's permissions) to:
 - Validate issues consistently
 - Reproduce findings on demand
 - Schedule regular cybersecurity health assessments
@@ -148,13 +148,13 @@ Notice the MFA requirement error description, as expected.
 
 Uses AADinternals to run Eight security checks on the tenant.
 
-1) Global Admins (鈮?5)
-2) Conditional Access 鈥?MFA for All Users
+1) Global Admins (<= 5)
+2) Conditional Access - MFA for All Users
 3) Security Defaults Disabled
 4) MFA Status
 5) Access Package Catalogs Present
 6) Service Principals Without Roles
-7) Tenant Settings 鈥?DirSync & SSPR
+7) Tenant Settings - DirSync & SSPR
 8) Block Legacy Authentication
 
 ---
@@ -178,7 +178,7 @@ Microsoft Graph Command Line Tools must be granted. If not you will be prompted 
 
 ### `grant_consent_MSGraph.ps1` (Must be granted access to MS Graph!)
 
-Demonstrates how a privileged Microsoft Graph administrator can programmatically create a user-specific delegated permission grant between a client service principal and Microsoft Graph, then assign the client application to the selected user. The delegated grant authorizes the application to call Microsoft Graph on behalf of that user, subject to the granted scopes and the user鈥檚 own effective permissions.
+Demonstrates how a privileged Microsoft Graph administrator can programmatically create a user-specific delegated permission grant between a client service principal and Microsoft Graph, then assign the client application to the selected user. The delegated grant authorizes the application to call Microsoft Graph on behalf of that user, subject to the granted scopes and the user's own effective permissions.
 This administrative workflow illustrates one mechanism that can be abused after a highly privileged identity or application is compromised. The script does not create a malicious application, perform consent phishing, obtain tokens, or independently bypass MFA. Because it modifies tenant consent and application assignments using highly privileged Graph permissions, it should be used only in an isolated lab or explicitly authorized administrative workflow.
 
 ```powershell
@@ -234,7 +234,7 @@ This script consumes the container CSV generated by Get-AzureStorageAnonymousAcc
 
 ### `enum_entra_admins.ps1 `
 
-Searches Microsoft Entra for groups whose display names match a configurable administrator-like pattern and exports their direct and nested user members to AdminLikeAccounts_Report.csv. The report includes each user鈥檚 current Entra account status and hybrid synchronization attributes, but the naming match is a discovery signal and does not by itself prove that a group grants privileged access.
+Searches Microsoft Entra for groups whose display names match a configurable administrator-like pattern and exports their direct and nested user members to AdminLikeAccounts_Report.csv. The report includes each user's current Entra account status and hybrid synchronization attributes, but the naming match is a discovery signal and does not by itself prove that a group grants privileged access.
 By default, the script searches for group names containing administrator and resolves membership transitively, including users inherited through nested groups.
 
 ---
@@ -252,7 +252,7 @@ The script queries Microsoft Graph and therefore does not require a corporate ne
 ### `Get-DisabledUsersLicenses.ps1`
 
 Scans Microsoft Entra ID for disabled users who still have assigned Microsoft licenses and resolves license SKU identifiers into readable product names. The script exports one row per user-license assignment, distinguishes direct licensing from group-based licensing, identifies the assigning group, and records assignment state and errors.
-An optional per-user summary consolidates each disabled account鈥檚 licenses and assignment methods for easier license-reclamation review. The script is completely read-only and does not modify users, groups, or license assignments.
+An optional per-user summary consolidates each disabled account's licenses and assignment methods for easier license-reclamation review. The script is completely read-only and does not modify users, groups, or license assignments.
 
 ```powershell
 .\Get-DisabledUsersLicenses6.ps1 
@@ -296,7 +296,7 @@ Connect-MgGraph -Scopes "User.Read.All", "Organization.Read.All", "LicenseAssign
 
 
 ---
-馃憠** Azure AD application auditing tools **
+** Azure AD application auditing tools **
 
 ### `Get-EntraApplicationGovernanceAssessment.ps1`
 
@@ -391,7 +391,7 @@ Performs a tenant-wide, read-only audit of Microsoft Entra default user permissi
 ```
 
 ---
-馃憠 **OAuth consent and application trust awareness demonstrations**
+ **OAuth consent and application trust awareness demonstrations**
 
 These scripts generate controlled Microsoft Entra OAuth authorization URLs for authorized security-awareness training and application-trust validation.
 
@@ -409,11 +409,11 @@ The GitHub Pages examples can be opened immediately to preview the user-facing s
 
 For the OAuth flows that reach GitHub Pages, a real application registration and an exact registered redirect URI are mandatory. The application and the GitHub Pages URL are therefore intertwined:
 
-The application must be registered in the simulation administrator鈥檚 own tenant.
+The application must be registered in the simulation administrator's own tenant.
 OAuth parameters such as the client ID must come from that application registration.
 The corresponding GitHub Pages callback URL must be entered as an authorized redirect URI on that same application.
 The redirect URI supplied during authorization must exactly match the registered value.
-Reusing another organization鈥檚 client ID or copying only the example URL will not produce a functional OAuth flow.
+Reusing another organization's client ID or copying only the example URL will not produce a functional OAuth flow.
 
 
 ## Application Registration, Redirect URI, and Page Relationship
@@ -434,9 +434,9 @@ For the OAuth flows that reach GitHub Pages, a real application registration and
 ### `New-MultiTenantOAuthConsentTrainingUrl.ps1`
 
 Generates a constrained Microsoft identity platform authorization URL for an operator-owned, multi-tenant Microsoft Entra application.
-聽
+ 
 The scenario demonstrates how an application registered in one tenant can present a Microsoft-hosted sign-in and consent request to users in another organization. It emphasizes the importance of validating the application publisher, tenant context, requested permissions, and expected business purpose.
-聽
+ 
 The application and redirect URI must already be configured by the authorized operator. The script does not create or modify application registrations, deliver the URL, open a browser, exchange authorization codes, acquire tokens, or access user data.
 
 ```powershell
@@ -521,7 +521,7 @@ Will check Web app for things like:
 ---
 ### `Audit-NeverSucceedingMailForwardingRules.ps1`
 
-Audits Exchange Online mailbox forwarding and Inbox rules for deterministic 鈥渨ill not succeed鈥?or cleanup-worthy conditions.
+Audits Exchange Online mailbox forwarding and Inbox rules for deterministic "will not succeed" or cleanup-worthy conditions.
 
 This script checks user and shared mailboxes for Exchange Online mailbox-level forwarding and Inbox rules that are stale, disabled, expired, or reference recipients that no longer resolve. It is intended to produce CSV evidence for mailbox rule cleanup, Secure Score remediation, and Exchange hygiene user stories.
 
@@ -635,7 +635,7 @@ The application and redirect URI must already be configured by the authorized op
 
 
 
-## 鈹€鈹€ 馃搨 Section: On-Prem Active Directory 鈹€鈹€
+## --  Section: On-Prem Active Directory --
 ---
 ### `Get-AdPrincipalPermissions.ps1`
 
@@ -685,7 +685,7 @@ Always evaluate:
 ---
 ### `delegated_rights.ps1`
 
-Audits explicit ACLs for a single account under a given AD container. It dumps every Access Control Entry (ACE) on objects beneath your search base where the ACE鈥檚 IdentityReference exactly matches the provided username.
+Audits explicit ACLs for a single account under a given AD container. It dumps every Access Control Entry (ACE) on objects beneath your search base where the ACE's IdentityReference exactly matches the provided username.
 
 ```powershell
 .\delegated_rights.ps1 -Username "XXX\analyst" -Domain "DC=YYYYYY,DC=net"
@@ -694,13 +694,13 @@ Audits explicit ACLs for a single account under a given AD container. It dumps e
 ---
 ### `servers_get_smb.ps1`
 
-Discovers every domain-joined Windows Server via Active Directory, then remotely enumerates each server鈥檚 SMB shares and their share-level permissions.
+Discovers every domain-joined Windows Server via Active Directory, then remotely enumerates each server's SMB shares and their share-level permissions.
 
 ---
 ### `gpo_delegation_check2.ps1`
 
-Audits Group Policy Object (GPO) permissions across your Active Directory domain, focusing on the key delegation levels you care about: read, edit, and full鈥恈ontrol.
-- If you see a trustee listed under GpoAll, they can fully manage that GPO鈥攃ritically important for change control.
+Audits Group Policy Object (GPO) permissions across your Active Directory domain, focusing on the key delegation levels you care about: read, edit, and full-control.
+- If you see a trustee listed under GpoAll, they can fully manage that GPO-critically important for change control.
 - GpoEdit entries indicate who can modify policy settings.
 - GpoRead entries tell you who can view but not alter a GPO.
 
@@ -721,7 +721,7 @@ Tests AD accounts for blank or username-equal passwords and reports results.
 ---
 ### `check_PSSession_blank_passwords2.ps1`
 
-Tests whether AD accounts can open a PSSession with a blank password. A PSSession is a persistent, interactive PowerShell connection to a remote computer. It鈥檚 conceptually similar to a remote desktop session in that you have a 鈥渨indow鈥?into the target machine鈥攂ut it鈥檚 strictly text-based. You get a live PowerShell prompt on the remote host, not its full GUI desktop.
+Tests whether AD accounts can open a PSSession with a blank password. A PSSession is a persistent, interactive PowerShell connection to a remote computer. It's conceptually similar to a remote desktop session in that you have a "window" into the target machine-but it's strictly text-based. You get a live PowerShell prompt on the remote host, not its full GUI desktop.
 
 ---
 ### `check_smb_settings_all_domain_joined_pc_using_ps_remoting.ps1`
@@ -757,10 +757,10 @@ Password: *************
 
 Audits permissions on an Active Directory user object.
 - Accepts a SamAccountName as a parameter.
-- Looks up the user鈥檚 DistinguishedName in AD.
-- Retrieves the object鈥檚 Access Control List (ACL).
+- Looks up the user's DistinguishedName in AD.
+- Retrieves the object's Access Control List (ACL).
 - Filters ACL entries to find where that same user (XXX\<UserSamAccountName>) has ExtendedRight privileges.
-- Outputs a table showing who holds the right, what object type it applies to, the kind of rights, and whether it鈥檚 Allow or Deny.
+- Outputs a table showing who holds the right, what object type it applies to, the kind of rights, and whether it's Allow or Deny.
 Use this to verify special delegation or extended rights granted to a user against their own AD object.
 
 ```powershell
@@ -786,7 +786,7 @@ Identifies which AD objects include access control entries (ACEs) granting the t
 ---
 ### `setNoPreauth.ps1`
 
-Provides a controlled way to disable Kerberos pre-authentication for an Active Directory user by flipping a single bit in their userAccountControl attribute. It also gives you clear visibility into which flags are set on that user object both before and after the change. Modifying the userAccountControl attribute in Active Directory isn鈥檛 something a standard domain user can do by default. You'll get "Exception calling "SetInfo" with "0" argument(s): "Access is denied."
+Provides a controlled way to disable Kerberos pre-authentication for an Active Directory user by flipping a single bit in their userAccountControl attribute. It also gives you clear visibility into which flags are set on that user object both before and after the change. Modifying the userAccountControl attribute in Active Directory isn't something a standard domain user can do by default. You'll get "Exception calling "SetInfo" with "0" argument(s): "Access is denied."
 
 ```powershell
 .\setNoPreauth.ps1 "LDAP://CN=Example User,OU=blahblah,OU=bloop,DC=xxx,DC=yyy"
@@ -925,7 +925,7 @@ whenChanged       : 1/19/2026 12:56:35 PM
 
 `
 
-## 鈹€鈹€ 馃搨 Section: Generic Directory 鈹€鈹€
+## --  Section: Generic Directory --
 ---
 <a id="invoke-peedeeeffpdftriage-v151ps1"></a>
 
@@ -1270,7 +1270,7 @@ foo.com
 ### `Set-DynamicNrptDomainBlock.ps1`
 
 **Repository path:** `generic/Set-DynamicNrptDomainBlock.ps1`  
-**Current version:** 2.5.0
+**Current version:** 2.6.0
 
 Creates and maintains local Windows Name Resolution Policy Table (NRPT) sinkhole rules for validated malicious or high-risk DNS namespaces. The script downloads current intelligence, builds a normalized and deduplicated replacement catalog in memory, applies the local allow-list, and then transactionally replaces only the NRPT rules owned by the tool.
 
@@ -1298,7 +1298,7 @@ Rules created by Group Policy, Intune, VPN software, Windows, or another applica
 3. **OpenPhish Community Feed**  
    `https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt`
 
-   Provides complete phishing URLs. Version 2.5.0 extracts and blocks only the exact DNS hostname from each URL. It does not derive or block the shared-hosting apex. For example, a malicious tenant under `pages.dev`, `github.io`, `vercel.app`, `blogspot.com`, or `weebly.com` is handled as an exact tenant hostname rather than blocking the entire platform.
+   Provides complete phishing URLs. Version 2.6.0 extracts and blocks only the exact DNS hostname from each URL. It does not derive or block the shared-hosting apex. For example, a malicious tenant under `pages.dev`, `github.io`, `vercel.app`, `blogspot.com`, or `weebly.com` is handled as an exact tenant hostname rather than blocking the entire platform.
 
 4. **Helpdesk campaign domains, November 2026**  
    `https://raw.githubusercontent.com/anuragmalwranalysis/IOC/main/helpdesk%20Domain%20List%20-%20Nov%202026`
@@ -1306,7 +1306,7 @@ Rules created by Group Policy, Intune, VPN software, Windows, or another applica
    Provides campaign-specific Helpdesk-themed phishing indicators.
 
 5. **ThreatDefence agentic-framework IOC domains**  
-   [https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt](https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt)
+   [ThreatDefence agentic attack domain feed](https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt)
 
    Provides medium- and high-confidence domain indicators associated with reported agentic attack frameworks and related campaigns. This is IOC-domain coverage, not universal prevention of agentic attacks. It does not imply that every agentic tool contacts every listed domain and does not cover unlisted infrastructure, direct-IP connections, or DNS resolution paths that bypass Windows NRPT.
 
@@ -1317,13 +1317,16 @@ Rules created by Group Policy, Intune, VPN software, Windows, or another applica
 ```powershell
 $KnownBadEntries = @(
     'https://cladesktop-apps.com/',
-    'https://teams-cloud.live/'
+    'https://teams-cloud.live/',
+    'codes-team.com',
+    'setup-assistant.com',
+    'monkeysholder.info'
 )
 ```
 
 #### Transactional refresh model
 
-Version 2.5.0 performs a full current-feed replacement on each successful run:
+Version 2.6.0 performs a full current-feed replacement on each successful run:
 
 1. Download every mandatory source with retries.
 2. Parse, normalize, validate, and deduplicate all indicators in memory.
@@ -1405,7 +1408,7 @@ Remove all rules owned by the script:
 
 #### Successful validation example
 
-A validated version 2.5.0 run produced:
+A validated version 2.6.0 run produced:
 
 ```text
 Unique validated namespaces after allow-list: 5275
