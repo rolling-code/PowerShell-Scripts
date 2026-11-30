@@ -1,11 +1,11 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 #requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Creates or removes local Windows NRPT block rules from live RMM, phishing-domain, and malware-host sources.
+    Creates or removes local Windows NRPT block rules from live RMM, phishing, malware-host, campaign IOC, and agentic-framework IOC sources.
 
 .DESCRIPTION
-    Downloads and normalizes domains from LOLRMM, Phishing.Database, OpenPhish, and the Helpdesk campaign IOC list at runtime. The complete
+    Downloads and normalizes domains from LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, and ThreatDefence's medium/high-confidence agentic-framework IOC feed at runtime. The complete
     namespace catalog is built, validated, deduplicated, and filtered through a local allow-list
     before Windows NRPT is modified. After every mandatory source is validated, rules previously
     created by this tool are transactionally replaced so stale feed entries are removed.
@@ -29,7 +29,7 @@
     .\Set-DynamicNrptDomainBlock.ps1 -Remove
 
 .NOTES
-    Tool version: 2.5.0
+    Tool version: 2.6.0
 #>
 [CmdletBinding()]
 param(
@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $ToolName = 'Set-DynamicNrptDomainBlock.ps1'
-$ToolVersion = '2.5.0'
+$ToolVersion = '2.6.0'
 $Tag = 'RMMBlockTest'
 $SinkholeNameServer = '127.0.0.1'
 
@@ -65,8 +65,11 @@ $AllowedDomains = @(
 
 # Local operator-maintained known-bad list. URLs are reduced to DNS hosts.
 $KnownBadEntries = @(
-    'https://cladesktop-apps.com/',
-    'https://teams-cloud.live/'
+    'cladesktop-apps.com',
+    'teams-cloud.live',
+    'codes-team.com',
+    'setup-assistant.com',
+    'monkeysholder.info'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
@@ -98,6 +101,15 @@ $Sources = @(
         Name = 'Helpdesk campaign domains - November 2026'
         Type = 'DomainList'
         Uri  = 'https://raw.githubusercontent.com/anuragmalwranalysis/IOC/main/helpdesk%20Domain%20List%20-%20Nov%202026'
+    },
+    # This feed contains medium/high-confidence domain indicators associated with reported
+    # agentic attack frameworks and related campaigns. It is not universal prevention coverage
+    # for agentic attacks, and it does not include low-confidence legitimate services such as
+    # general-purpose AI model APIs.
+    [pscustomobject]@{
+        Name = 'ThreatDefence agentic-framework IOC domains (medium/high confidence)'
+        Type = 'DomainList'
+        Uri  = 'https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt'
     }
 )
 
@@ -106,7 +118,7 @@ $MinimumExpectedNamespaces = 100
 function Show-ProtectionBanner {
     $banner = @'
 +--------------------------------------------------------------------------+
-|  Combining LOLRMM + Phishing.Database + OpenPhish + campaign IOCs          |
+|  Combining RMM + phishing + malware + campaign and agentic IOCs          |
 |  to provide layered, deduplicated DNS protection!                        |
 +--------------------------------------------------------------------------+
 '@
@@ -436,7 +448,8 @@ Show-ProtectionBanner
 Write-Status "$ToolName v$ToolVersion" 'Info'
 Write-Status "NRPT rule tag: $Tag" 'Info'
 Write-Status "Sinkhole DNS server: $SinkholeNameServer" 'Info'
-Write-Status 'LOLRMM, Phishing.Database, OpenPhish, and the Helpdesk campaign IOC list are downloaded live and merged with the local known-bad list.' 'Info'
+Write-Status 'LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, and ThreatDefence medium/high-confidence agentic-framework IOC domains are downloaded live and merged with the local known-bad list.' 'Info'
+Write-Status 'ThreatDefence coverage blocks listed IOC domains only; it is not universal prevention for agentic attacks.' 'Info'
 Write-Status "Local allow-list entries: $($AllowedDomains.Count)" 'Info'
 Write-Status "Local known-bad entries: $($KnownBadEntries.Count)" 'Info'
 Write-Status "Shared infrastructure exclusions: $($SharedInfrastructureExclusions.Count)" 'Info'
