@@ -685,24 +685,272 @@ Always evaluate:
 ---
 ### `delegated_rights.ps1`
 
-Audits explicit ACLs for a single account under a given AD container. It dumps every Access Control Entry (ACE) on objects beneath your search base where the ACE's IdentityReference exactly matches the provided username.
+Performs a read-only, evidence-oriented audit of Active Directory access control entries that apply to one security principal beneath a specified LDAP search base. The script resolves the supplied user, group, computer, managed service account, or SID; compares ACE trustees by SID instead of display-name text; and can expand recursive AD group membership with the LDAP matching-in-chain rule.
+
+The collector uses `System.DirectoryServices.DirectorySearcher` with `SecurityMasks=Dacl`, which avoids serialized `nTSecurityDescriptor` objects that may not expose usable access rules in PowerShell 7. It resolves schema GUIDs and control-access GUIDs into readable names, identifies GPO GUIDs and display names, and distinguishes direct rights from rights obtained through recursive group membership.
+
+##### What the script does
+- Requires PowerShell 7 and the ActiveDirectory module.
+- Validates the LDAP search base and resolves the target principal to a SID.
+- Optionally includes recursive AD security-group membership with `-IncludeAuthorizationGroups`.
+- Enumerates DACLs beneath the selected domain or container using paged LDAP.
+- Reports the affected object name, class, distinguished name, trustee, SID, allow or deny state, AD rights, inheritance, object type, and inherited object type.
+- Resolves attribute, class, property-set, and control-access GUIDs from the AD schema and Extended-Rights container.
+- Resolves Group Policy container GUIDs into readable GPO display names.
+- Separates direct ACEs from group-derived ACEs through `AppliesThrough`.
+- Preserves all matching explicit and inherited ACEs in the detailed evidence CSV.
+- Produces an explicit-only summary CSV to suppress inherited duplicates during review.
+- Produces a separate coverage CSV for objects whose DACL was not returned or could not be parsed.
+- Displays progress during large directory scans and returns structured summary objects to the pipeline.
+
+##### Usage
+
+Audit direct ACEs assigned to a principal across a domain:
 
 ```powershell
-.\delegated_rights.ps1 -Username "XXX\analyst" -Domain "DC=YYYYYY,DC=net"
+Set-Location '.\On-Prem Active Directory'
+
+.\delegated_rights.ps1 `
+    -Username 'CONTOSO\analyst' `
+    -Domain 'DC=contoso,DC=com'
 ```
+
+Include rights inherited through recursive AD group membership and export evidence:
+
+```powershell
+.\delegated_rights.ps1 `
+    -Username 'CONTOSO\analyst' `
+    -Domain 'DC=contoso,DC=com' `
+    -IncludeAuthorizationGroups `
+    -OutputPath '.\delegated_rights-results.csv'
+```
+
+Use a specific directory server:
+
+```powershell
+.\delegated_rights.ps1 `
+    -Username 'CONTOSO\analyst' `
+    -Domain 'DC=contoso,DC=com' `
+    -Server 'dc01.contoso.com' `
+    -IncludeAuthorizationGroups `
+    -OutputPath '.\delegated_rights-results.csv'
+```
+
+##### Output
+
+When `-OutputPath '.\delegated_rights-results.csv'` is supplied, the script writes:
+- `delegated_rights-results.csv`: all matching explicit and inherited ACEs.
+- `delegated_rights-results-summary.csv`: explicit ACEs only, suitable for concise delegation review.
+- `delegated_rights-results-coverage.csv`: objects reported as `NoDaclReturned` or `DaclParseError`.
+
+Key fields include:
+- `ObjectDN` and `ObjectClass`: the AD object whose security descriptor contains the ACE.
+- `MatchedPrincipal`: the user or recursive group whose SID matched the ACE.
+- `AppliesThrough`: `Direct` or `AuthorizationGroup`.
+- `ActiveDirectoryRights`: rights such as `GenericAll`, `WriteProperty`, `ExtendedRight`, or `ReadProperty`.
+- `ObjectTypeName` and `InheritedObjectTypeName`: readable schema or control-access names.
+- `GpoGuid` and `GpoDisplayName`: populated when the affected object belongs to a GPO.
+- `IsInherited`: whether the ACE was inherited from a parent object.
+
+##### Interpretation and limitations
+- A matching ACE establishes that the listed SID is present in the object's DACL; impact still depends on the affected object, allow or deny state, inheritance, scoped GUID, and business purpose.
+- `Apply Group Policy` plus read or execute rights is normally GPO filtering evidence, not GPO modification authority.
+- Prioritize `GenericAll`, `GenericWrite`, `WriteDacl`, `WriteOwner`, sensitive `WriteProperty`, and high-impact `ExtendedRight` entries for review.
+- `NoDaclReturned` means the object was not evaluated by this collection method. It does not mean delegated rights are absent.
+- Results obtained through recursive group membership represent AD group-derived delegation paths; they do not reconstruct every dynamic SID that may appear in a complete Windows access token.
+- Generated CSV files can contain internal distinguished names, SIDs, group names, and GPO names and should not be committed to a public repository.
 
 ---
 ### `servers_get_smb.ps1`
 
-Discovers every domain-joined Windows Server via Active Directory, then remotely enumerates each server's SMB shares and their share-level permissions.
+Performs a read-only inventory of SMB shares across enabled Windows Server computer accounts discovered in Active Directory. The script uses direct LDAP for server discovery, then tries two independent collection methods so that WinRM is not a single point of failure.
+
+The preferred method uses PowerShell remoting and `Get-SmbShare` plus `Get-SmbShareAccess` to collect detailed share configuration and share-level ACEs. If WinRM is unavailable or the current account is not authorized for remoting, the script tests TCP/445 and falls back to the native Windows `NetShareEnum` API to inventory share names, types, special-share status, and comments.
+
+##### What the script does
+- Requires PowerShell 7 and the ActiveDirectory module.
+- Discovers enabled computer accounts whose operating system identifies them as Windows Server.
+- Uses paged LDAP through `System.DirectoryServices.DirectorySearcher`, avoiding ADWS enumeration-context failures during large inventories.
+- Can use an operator-supplied LDAP server or automatically discover a usable directory endpoint.
+- Tests WinRM on TCP/5985 by default or TCP/5986 with `-UseSsl`.
+- Uses one remote operation per WinRM-accessible server to collect shares and share-level permissions.
+- Falls back to TCP/445 and `NetShareEnum` when WinRM fails.
+- Excludes special or administrative shares by default and supports `-IncludeSpecialShares` when required.
+- Supports alternate credentials for the WinRM collection path through `-Credential`.
+- Processes servers in parallel with a configurable `-ThrottleLimit`.
+- Records every server's collection outcome and complete error evidence in a coverage CSV.
+- Produces an inventory row for each share ACE collected through WinRM or one inventory row per share discovered through the SMB-native fallback.
+
+##### Usage
+
+Run with automatic LDAP endpoint discovery and default output paths:
+
+```powershell
+Set-Location '.\On-Prem Active Directory'
+
+.\servers_get_smb.ps1
+```
+
+Use a specific LDAP directory server:
+
+```powershell
+.\servers_get_smb.ps1 `
+    -Server 'dc01.contoso.com'
+```
+
+Limit discovery to a server OU and change the parallel throttle:
+
+```powershell
+.\servers_get_smb.ps1 `
+    -SearchBase 'OU=Servers,DC=contoso,DC=com' `
+    -ThrottleLimit 8
+```
+
+Include special shares and use alternate credentials for WinRM:
+
+```powershell
+$Credential = Get-Credential
+
+.\servers_get_smb.ps1 `
+    -Credential $Credential `
+    -IncludeSpecialShares
+```
+
+Use WinRM over HTTPS and custom evidence paths:
+
+```powershell
+.\servers_get_smb.ps1 `
+    -UseSsl `
+    -OutputPath '.\servers_get_smb-results.csv' `
+    -CoverageOutputPath '.\servers_get_smb-coverage.csv'
+```
+
+##### Output
+
+The default files are:
+- `servers_get_smb-results.csv`: share inventory and, when available, share-level ACEs.
+- `servers_get_smb-coverage.csv`: one disposition row per discovered server.
+
+The `CollectionMethod` and `PermissionCoverage` fields are essential:
+- `WinRM/Get-SmbShare` and `Share ACL collected`: detailed share properties and share-level permission rows were collected.
+- `SMB/NetShareEnum` and `Not collected; share inventory only`: share names, types, and comments were enumerated, but share ACLs and local paths were not collected.
+
+Coverage statuses can include:
+- `Success`: WinRM collection completed.
+- `PartialSuccess`: WinRM collected share data but one or more share-level queries failed.
+- `ShareInventoryOnly`: WinRM failed, but `NetShareEnum` successfully inventoried visible shares.
+- `SmbAccessDenied`: TCP/445 was reachable, but share enumeration was denied.
+- `SmbUnreachable`: SMB was not reachable from the assessment host.
+- `WinRmAccessDeniedAndSmbFallbackFailed`: WinRM rejected the account and SMB fallback also failed.
+- `WinRmKerberosFailureAndSmbFallbackFailed`: WinRM Kerberos authentication failed and SMB fallback also failed.
+- `AllCollectionMethodsFailed`: neither method produced share evidence.
+
+##### Interpretation and limitations
+- A share returned by `NetShareEnum` is enumerable to the current session; this does not prove that the share's files are readable or writable.
+- Opening a known UNC path and enumerating all shares on the server are different authorization operations. A user may access `\\server\share` while server-wide share enumeration is denied.
+- Share-level permissions and NTFS permissions combine to determine effective file access. This script does not calculate effective NTFS authorization.
+- The fallback does not recursively enumerate files, open documents, create test files, or change server configuration.
+- Print queues can dominate the result count because `NetShareEnum` returns disk shares, print queues, devices, and IPC shares.
+- `Unreachable` and timeout results are point-in-time evidence and can reflect stale AD accounts, offline systems, routing, local firewalls, network segmentation, or disabled services.
+- Generated CSV evidence can disclose internal server names, share names, printer metadata, comments, and operational information and should not be published.
 
 ---
 ### `gpo_delegation_check2.ps1`
 
-Audits Group Policy Object (GPO) permissions across your Active Directory domain, focusing on the key delegation levels you care about: read, edit, and full-control.
-- If you see a trustee listed under GpoAll, they can fully manage that GPO-critically important for change control.
-- GpoEdit entries indicate who can modify policy settings.
-- GpoRead entries tell you who can view but not alter a GPO.
+Performs a read-only, domain-wide Group Policy Object delegation assessment. The script enumerates every visible GPO, captures the actual trustee name, domain, SID, SID type, permission level, inheritance state, ownership, and GPO metadata, then de-duplicates the results only after trustee identity is known.
+
+PowerShell 7 remains the required operator shell. Because the Windows GroupPolicy module is not natively compatible with PowerShell 7, the script runs one temporary native Windows PowerShell 5.1 child collector, serializes explicit trustee fields to JSON, and performs normalization, SID resolution, de-duplication, classification, and CSV export in PowerShell 7. This avoids `WinPSCompatSession` output where the trustee may appear only as `Microsoft.GroupPolicy.GPTrustee`.
+
+##### What the script does
+- Requires PowerShell 7 on Windows and the GroupPolicy module available to Windows PowerShell 5.1.
+- Enumerates all GPOs visible to the current account.
+- Collects `GpoRead`, `GpoApply`, `GpoEdit`, `GpoEditDeleteModifySecurity`, and `GpoCustom` entries by default.
+- Preserves GPO display name, GUID, status, creation and modification times, and owner.
+- Extracts trustee name, domain, SID, and SID type before crossing the process boundary.
+- Attempts local SID resolution when the GroupPolicy module returns a trustee name without a SID.
+- Records `IdentityResolutionStatus` as `Resolved`, `NameOnly`, or `Unresolved`.
+- De-duplicates by GPO, trustee identity, permission, and inheritance state.
+- Produces a focused review file for write-capable and custom permissions.
+- Separates standard privileged principals from nonstandard write delegations and custom permissions.
+- Records one coverage row per GPO, including query failures and unresolved trustee counts.
+- Deletes the temporary collector and JSON file after completion.
+
+##### Usage
+
+Run a complete domain-wide assessment with default output paths:
+
+```powershell
+Set-Location '.\On-Prem Active Directory'
+
+.\gpo_delegation_check2.ps1
+```
+
+Target a specific domain and directory server:
+
+```powershell
+.\gpo_delegation_check2.ps1 `
+    -Domain 'contoso.com' `
+    -Server 'dc01.contoso.com'
+```
+
+Collect only higher-impact delegation classes:
+
+```powershell
+.\gpo_delegation_check2.ps1 `
+    -Permission GpoEdit, GpoEditDeleteModifySecurity, GpoCustom
+```
+
+Return the complete structured result set to the pipeline:
+
+```powershell
+$Delegation = .\gpo_delegation_check2.ps1 -PassThru
+
+$Delegation |
+    Where-Object Permission -in @(
+        'GpoEdit',
+        'GpoEditDeleteModifySecurity',
+        'GpoCustom'
+    ) |
+    Format-Table GpoDisplayName, TrusteeDomain, TrusteeName, Permission -AutoSize
+```
+
+Use custom evidence paths:
+
+```powershell
+.\gpo_delegation_check2.ps1 `
+    -OutputPath '.\gpo-delegation-all.csv' `
+    -ReviewOutputPath '.\gpo-delegation-review.csv' `
+    -CoverageOutputPath '.\gpo-delegation-coverage.csv'
+```
+
+##### Output
+
+The default files are:
+- `gpo_delegation_check2-results.csv`: complete de-duplicated delegation inventory.
+- `gpo_delegation_check2-review.csv`: `GpoEdit`, `GpoEditDeleteModifySecurity`, and `GpoCustom` entries with review classifications and rationale.
+- `gpo_delegation_check2-coverage.csv`: one status row per GPO, including permissions returned, unique entries exported, unresolved trustee count, and query error.
+
+Review classifications include:
+- `ExpectedPrivilegedPrincipal`: write-capable access assigned to a standard privileged principal such as SYSTEM, Domain Admins, Enterprise Admins, or built-in Administrators.
+- `OwnerWithWriteDelegation`: the trustee also appears to be the reported GPO owner; continued ownership should be validated.
+- `ReviewNonstandardWritePrincipal`: a nonstandard user, group, computer, or service account has write-capable GPO access and should be recertified.
+- `ReviewCustomPermission`: `GpoCustom` does not map cleanly to a standard GPMC permission level and requires ACL-level review.
+
+##### Permission levels
+- `GpoRead`: the trustee can read the GPO.
+- `GpoApply`: the trustee can read and apply the GPO when links, filtering, inheritance, and runtime conditions also place the principal in scope.
+- `GpoEdit`: the trustee can modify policy settings but does not receive the complete delete and security-modification permission set represented by full control.
+- `GpoEditDeleteModifySecurity`: the trustee can edit settings, delete the GPO, and modify GPO security. This is the highest-impact standard delegation class.
+- `GpoCustom`: the ACL does not map to a standard permission level. The exact underlying access mask and object-specific rights must be inspected before impact is concluded.
+
+##### Interpretation and limitations
+- Standard administrative entries are expected on many GPOs and should not automatically become findings.
+- Direct user delegation, service-account delegation, unresolved SIDs, nonstandard groups, and custom permissions are review leads whose business purpose and effective scope must be validated.
+- An unresolved SID may represent a deleted principal, a disconnected trust, or another identity-resolution limitation. Confirm the SID before removing the ACE.
+- GPO edit rights matter in proportion to where the GPO is linked and which users or computers can receive it. Delegation by itself does not establish the affected population.
+- `GpoApply` and `GpoRead` are commonly used for security filtering and are not inherently dangerous.
+- The script does not modify GPO ACLs, resolve GPO links, calculate resultant policy, or remove stale trustees.
+- Generated CSV evidence contains internal GPO names, SIDs, trustees, owners, and delegation details and should not be committed publicly.
 
 ---
 ### `whois_islocal_admin2.ps1`
