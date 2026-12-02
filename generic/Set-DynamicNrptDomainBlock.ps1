@@ -69,7 +69,50 @@ $KnownBadEntries = @(
     'teams-cloud.live',
     'codes-team.com',
     'setup-assistant.com',
-    'monkeysholder.info'
+    'monkeysholder.info',
+
+    # XXEVITE phishing infrastructure
+    'puunchb0wl.cc',
+    'happeninginvitey.de',
+    'invzixss.de',
+
+    # ErrTraffic ClickFix infrastructure
+    'cloudflare-check.cfd',
+    'myverifyblog.sbs',
+    'webanalytics-cdn.cfd',
+    'myverifhouse.sbs',
+    'sitepromclop.click',
+    'microblogver.bond',
+    'mygoodblog.cfd',
+    'mygoodblog.bond',
+    'microloh.bond',
+    'productionmaza.sbs',
+    'productionmaza.cyou',
+    'productionmaza.cfd',
+    'productionmaza.bond',
+    'microblob.bond',
+    'smesharik.bond',
+    'mybiggestjoy.bond',
+    'allplanetssame.cfd',
+    'gooddogshop.click',
+    'bigboysclub.cyou',
+    'idcheckbrowese.codes',
+
+    # GHOSTPANEL central backend infrastructure
+    'nomaerngineering.com',
+    'nadadouro.bar',
+    'horizoncelford.com',
+    'longviewasphait.com',
+    'document-drive.work',
+    'zeeker9.com',
+
+    # LIDSID phishing infrastructure
+    'ffongge.com',
+    'mvkpop.es',
+
+    # TURNTIP infrastructure
+    'ncloud.icu',
+    'goveanrs.org'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
