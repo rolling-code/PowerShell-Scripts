@@ -9,6 +9,7 @@ Entries with documentation in this README jump to the corresponding section belo
   - **[Folder: generic/](#section-generic-directory)**
     - [Help](#base64toolps1) | [Base64Tool.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Base64Tool.ps1)
     - [Help](#test-feeds3ps1) | [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
+  - [Help](#set-edgepqcmodeps1) | [Set-EdgePqcMode.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-EdgePqcMode.ps1)
     - [Help](#check-artexsetup-v110ps1) | [Check-ArtexSetup-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup-v1.1.0.ps1)
     - [Help](#start-artexwebassessment-v110ps1) | [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
     - [Help](#domains2ipsipv4onlyps1) | [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
@@ -1176,6 +1177,90 @@ whenChanged       : 1/19/2026 12:56:35 PM
 ## --  Section: Generic Directory --
 ---
 <a id="invoke-peedeeeffpdftriage-v151ps1"></a>
+
+### `Set-EdgePqcMode.ps1`
+
+**Repository path:** `generic/Set-EdgePqcMode.ps1`  
+**Current version:** `1.1.0`  
+**Requires:** PowerShell 7 or later, Windows, and Microsoft Edge
+
+Set-EdgePqcMode.ps1 creates and manages an isolated Microsoft Edge test profile that accepts only TLS 1.3 connections. Modern Edge already prefers TLS 1.3 and offers hybrid post-quantum `X25519MLKEM768` key agreement to compatible servers. The tool's additional control is removal of TLS 1.2 fallback, including legacy static-RSA cipher suites that do not provide forward secrecy.
+
+Normal Edge can advertise TLS 1.2 static-RSA suites such as:
+- `TLS_RSA_WITH_AES_128_GCM_SHA256`
+- `TLS_RSA_WITH_AES_256_GCM_SHA384`
+- `TLS_RSA_WITH_AES_128_CBC_SHA`
+- `TLS_RSA_WITH_AES_256_CBC_SHA`
+
+If a legacy server selects a static-RSA suite, recorded traffic can become decryptable after later theft or cryptanalytic recovery of the server's corresponding RSA private key. TLS 1.3 removed static-RSA key exchange and uses ephemeral key establishment. Consequently, later compromise of the server certificate's RSA private key alone cannot decrypt previously recorded TLS 1.3 sessions.
+
+On compatible servers, Edge can additionally negotiate `X25519MLKEM768`, which combines classical X25519 with ML-KEM-768. The script does not enforce hybrid post-quantum key exchange exclusively. Classical X25519 fallback remains available inside TLS 1.3 for compatibility.
+
+#### What the tool does
+- Creates a dedicated Edge shortcut named **Microsoft Edge - TLS 1.3 Safe**.
+- Uses an isolated browser profile under the current user's local application-data directory.
+- Launches Edge with TLS 1.3 as both the minimum and maximum protocol version.
+- Optionally disables QUIC so validation uses TCP/TLS rather than HTTP/3.
+- Reports the installed Edge version and relevant post-quantum policy state.
+- Preserves Edge's built-in hybrid post-quantum negotiation where supported.
+- Allows reversible enable, status, disable, and optional profile-cleanup workflows.
+- Keeps sensitive Edge NetLog capture disabled by default and enables it only through `-CaptureNetLog`.
+- Does not change Windows-wide Schannel configuration or the user's normal Edge profile.
+
+#### Usage
+
+Create the isolated TLS 1.3-only profile, disable QUIC for deterministic validation, and launch Edge:
+
+```powershell
+Set-Location '.\generic'
+.\Set-EdgePqcMode.ps1 -Enable -DisableQuic -Launch
+```
+
+Display the current configuration:
+
+```powershell
+.\Set-EdgePqcMode.ps1 -Status
+```
+
+Remove the shortcut and state while retaining the isolated browser profile:
+
+```powershell
+.\Set-EdgePqcMode.ps1 -Disable
+```
+
+Remove the shortcut, state, isolated profile, and local test artifacts:
+
+```powershell
+.\Set-EdgePqcMode.ps1 -Disable -CleanupTestProfile
+```
+
+Capture a sensitive Edge NetLog only when connection-level troubleshooting requires it:
+
+```powershell
+.\Set-EdgePqcMode.ps1 -Enable -DisableQuic -CaptureNetLog -Launch
+```
+
+#### Validated behavior
+
+Validation with Microsoft Edge 158 demonstrated:
+- TLS 1.3 and `X25519MLKEM768` negotiated successfully with a compatible Cloudflare endpoint.
+- A TLS 1.2-only badssl.com endpoint was rejected with `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`.
+- The badssl.com static-RSA endpoint was rejected with `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`.
+- Normal Edge continued to reach the same TLS 1.2 and static-RSA test endpoints.
+- QUIC-disabled testing used HTTP/2 over TCP.
+
+These results establish the intended differential behavior for the tested Edge version and endpoints. Browser behavior, command-line support, server configuration, middleboxes, and diagnostic services can change, so validation should be repeated after material browser updates.
+
+#### Interpretation and limitations
+- Every successful connection through the isolated profile must use TLS 1.3 when the Edge command-line override is honored.
+- TLS 1.3 provides forward secrecy against later compromise of the server certificate's RSA private key because that key authenticates the handshake but does not derive the ephemeral traffic keys.
+- This does not guarantee that data can never be decrypted. Endpoint compromise, session-key capture, browser compromise, implementation defects, and future cryptanalytic advances remain separate risks.
+- `X25519MLKEM768` adds hybrid post-quantum key exchange only when the server and network path support it.
+- A successful TLS 1.3 connection may use classical X25519 rather than ML-KEM while still retaining forward secrecy against later certificate-key compromise.
+- The tool does not enable Encrypted Client Hello, encrypted DNS, certificate pinning, stronger server-side configuration, or protection of cookies and access tokens.
+- TLS 1.3-only operation can break legacy sites, TLS inspection products, captive portals, appliances, and diagnostic services that support only TLS 1.2.
+- Sensitive NetLog files can contain URLs, headers, and private browsing metadata. Do not commit them to a repository or share them without review.
+- The script creates an optional Edge launcher. It does not become the Windows default browser, so links opened from Outlook, Teams, or other applications continue to use the registered default browser.
 
 ### `Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1`
 
