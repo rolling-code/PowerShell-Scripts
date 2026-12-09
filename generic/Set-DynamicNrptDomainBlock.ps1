@@ -5,7 +5,7 @@
     Creates or removes local Windows NRPT block rules from live RMM, phishing, malware-host, campaign IOC, and agentic-framework IOC sources.
 
 .DESCRIPTION
-    Downloads and normalizes domains from LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, and ThreatDefence's medium/high-confidence agentic-framework IOC feed at runtime. The complete
+    Downloads and normalizes domains from LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, ThreatDefence's medium/high-confidence agentic-framework IOC feed, and Ohey threat statistics at runtime. The complete
     namespace catalog is built, validated, deduplicated, and filtered through a local allow-list
     before Windows NRPT is modified. After every mandatory source is validated, rules previously
     created by this tool are transactionally replaced so stale feed entries are removed.
@@ -29,7 +29,7 @@
     .\Set-DynamicNrptDomainBlock.ps1 -Remove
 
 .NOTES
-    Tool version: 2.6.0
+    Tool version: 2.7.1
 #>
 [CmdletBinding()]
 param(
@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $ToolName = 'Set-DynamicNrptDomainBlock.ps1'
-$ToolVersion = '2.6.0'
+$ToolVersion = '2.7.1'
 $Tag = 'RMMBlockTest'
 $SinkholeNameServer = '127.0.0.1'
 
@@ -60,7 +60,8 @@ $AllowedDomains = @(
     'gist.githubusercontent.com',
     'docs.google.com',
     'drive.google.com',
-    'accounts.google.com'
+    'accounts.google.com',
+    'fortra.com'
 )
 
 # Local operator-maintained known-bad list. URLs are reduced to DNS hosts.
@@ -112,7 +113,14 @@ $KnownBadEntries = @(
 
     # TURNTIP infrastructure
     'ncloud.icu',
-    'goveanrs.org'
+    'goveanrs.org',
+
+    # Phantom-bank and fraudulent financial infrastructure
+    # Sources: Allure Security research, FCA warning, and public threat-reputation evidence.
+    'caprocktb.com',
+    'upwardsaverbc.com',
+    'ksmbc-bank.live',
+    'bnkunited.com'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
@@ -153,6 +161,14 @@ $Sources = @(
         Name = 'ThreatDefence agentic-framework IOC domains (medium/high confidence)'
         Type = 'DomainList'
         Uri  = 'https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt'
+    },
+    # Ohey publishes this JSON endpoint as threat statistics rather than a guaranteed flat
+    # domain blocklist. The parser accepts only explicit host/domain/URL IOC fields and fails
+    # safely if the schema contains no usable DNS indicators.
+    [pscustomobject]@{
+        Name = 'Ohey web-threat statistics IOC fields'
+        Type = 'OheyJson'
+        Uri  = 'https://ohey.ca/threats/stats.json'
     }
 )
 
@@ -440,6 +456,111 @@ function Get-UrlListEntries {
     return $domains.ToArray()
 }
 
+function Get-OheyJsonEntries {
+    param([Parameter(Mandatory = $true)][string]$Content)
+
+    Write-Status 'Parsing Ohey JSON and extracting explicit host, domain, hostname, and URL IOC fields...' 'Stage'
+
+    try {
+        $json = $Content | ConvertFrom-Json -ErrorAction Stop
+    }
+    catch {
+        throw "Ohey JSON could not be parsed: $($_.Exception.Message)"
+    }
+
+    $candidates = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    $acceptedPropertyNames = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    @('host', 'domain', 'hostname', 'url', 'sampleurl', 'sampleurls', 'domains', 'hosts', 'urls') |
+        ForEach-Object { [void]$acceptedPropertyNames.Add($_) }
+
+    # Use an explicit stack instead of recursion. Large or deeply nested JSON can exceed
+    # PowerShell's call-depth limit even when the JSON itself is valid.
+    $pending = New-Object 'System.Collections.Generic.Stack[object]'
+    $pending.Push($json)
+
+    while ($pending.Count -gt 0) {
+        $node = $pending.Pop()
+        if ($null -eq $node) { continue }
+
+        if ($node -is [string] -or $node.GetType().IsPrimitive -or $node -is [decimal] -or $node -is [datetime]) {
+            continue
+        }
+
+        if ($node -is [System.Collections.IDictionary]) {
+            foreach ($key in @($node.Keys)) {
+                $value = $node[$key]
+                if ($acceptedPropertyNames.Contains([string]$key)) {
+                    foreach ($candidateValue in @($value)) {
+                        if ($candidateValue -is [string]) {
+                            $candidate = ([string]$candidateValue).Trim()
+                            if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+                            $candidate = $candidate -replace '\[\.\]', '.'
+                            $candidate = $candidate -replace '^hxxps://', 'https://'
+                            $candidate = $candidate -replace '^hxxp://', 'http://'
+                            if ($candidate -match '^[a-z][a-z0-9+.-]*://') {
+                                $uri = $null
+                                if (-not [System.Uri]::TryCreate($candidate, [System.UriKind]::Absolute, [ref]$uri)) { continue }
+                                if ([string]::IsNullOrWhiteSpace($uri.DnsSafeHost)) { continue }
+                                $candidate = $uri.DnsSafeHost
+                            }
+                            [void]$candidates.Add($candidate)
+                        }
+                        elseif ($null -ne $candidateValue) {
+                            $pending.Push($candidateValue)
+                        }
+                    }
+                }
+                elseif ($null -ne $value -and $value -isnot [string]) {
+                    $pending.Push($value)
+                }
+            }
+            continue
+        }
+
+        if ($node -is [System.Collections.IEnumerable]) {
+            foreach ($item in $node) {
+                if ($null -ne $item) { $pending.Push($item) }
+            }
+            continue
+        }
+
+        foreach ($property in @($node.PSObject.Properties)) {
+            $value = $property.Value
+            if ($acceptedPropertyNames.Contains($property.Name)) {
+                foreach ($candidateValue in @($value)) {
+                    if ($candidateValue -is [string]) {
+                        $candidate = ([string]$candidateValue).Trim()
+                        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+                        $candidate = $candidate -replace '\[\.\]', '.'
+                        $candidate = $candidate -replace '^hxxps://', 'https://'
+                        $candidate = $candidate -replace '^hxxp://', 'http://'
+                        if ($candidate -match '^[a-z][a-z0-9+.-]*://') {
+                            $uri = $null
+                            if (-not [System.Uri]::TryCreate($candidate, [System.UriKind]::Absolute, [ref]$uri)) { continue }
+                            if ([string]::IsNullOrWhiteSpace($uri.DnsSafeHost)) { continue }
+                            $candidate = $uri.DnsSafeHost
+                        }
+                        [void]$candidates.Add($candidate)
+                    }
+                    elseif ($null -ne $candidateValue) {
+                        $pending.Push($candidateValue)
+                    }
+                }
+            }
+            elseif ($null -ne $value -and $value -isnot [string]) {
+                $pending.Push($value)
+            }
+        }
+    }
+
+    if ($candidates.Count -eq 0) {
+        throw 'Ohey stats JSON exposed no explicit host/domain/URL IOC fields. Existing NRPT rules remain unchanged. Use an Ohey blocklist or API feed if the public statistics schema does not include indicators.'
+    }
+
+    Write-Status "Ohey explicit IOC candidates collected: $($candidates.Count)." 'Success'
+    return @($candidates)
+}
+
 function Add-SourceEntriesToCatalog {
     param(
         [Parameter(Mandatory = $true)][AllowEmptyCollection()][hashtable]$Catalog,
@@ -491,7 +612,7 @@ Show-ProtectionBanner
 Write-Status "$ToolName v$ToolVersion" 'Info'
 Write-Status "NRPT rule tag: $Tag" 'Info'
 Write-Status "Sinkhole DNS server: $SinkholeNameServer" 'Info'
-Write-Status 'LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, and ThreatDefence medium/high-confidence agentic-framework IOC domains are downloaded live and merged with the local known-bad list.' 'Info'
+Write-Status 'LOLRMM, Phishing.Database, OpenPhish, the Helpdesk campaign IOC list, ThreatDefence agentic-framework IOC domains, and explicit IOC fields from Ohey JSON are downloaded live and merged with the local known-bad list.' 'Info'
 Write-Status 'ThreatDefence coverage blocks listed IOC domains only; it is not universal prevention for agentic attacks.' 'Info'
 Write-Status "Local allow-list entries: $($AllowedDomains.Count)" 'Info'
 Write-Status "Local known-bad entries: $($KnownBadEntries.Count)" 'Info'
@@ -556,8 +677,10 @@ Write-Status "Validated shared infrastructure exclusions: $($normalizedSharedInf
 
 $catalog = @{}
 $rejectedEntries = New-Object 'System.Collections.Generic.List[object]'
+  $totalInputEntries = 0
 $localEntries=@(Get-LocalKnownBadEntries -Entries $KnownBadEntries)
-Add-SourceEntriesToCatalog -Catalog $catalog -Rejected $rejectedEntries -SourceName 'Local known-bad domains' -Entries $localEntries
+$totalInputEntries += $localEntries.Count
+  Add-SourceEntriesToCatalog -Catalog $catalog -Rejected $rejectedEntries -SourceName 'Local known-bad domains' -Entries $localEntries
 
 foreach ($source in $Sources) {
     Write-Host ''
@@ -577,15 +700,20 @@ foreach ($source in $Sources) {
                 -SharedDomainList $normalizedSharedInfrastructure.ToArray()
         )
     }
+    elseif ($source.Type -eq 'OheyJson') {
+        $entries = @(Get-OheyJsonEntries -Content $content)
+    }
     else {
         throw "Unsupported source type: $($source.Type)"
     }
 
-    Add-SourceEntriesToCatalog -Catalog $catalog -Rejected $rejectedEntries -SourceName $source.Name -Entries $entries
+    $totalInputEntries += $entries.Count
+      Add-SourceEntriesToCatalog -Catalog $catalog -Rejected $rejectedEntries -SourceName $source.Name -Entries $entries
 }
 
 Write-Host ''
-Write-Status 'Removing allow-listed domains and their subdomains from the in-memory block catalog...' 'Stage'
+$uniqueBeforeAllowList = $catalog.Count
+  Write-Status 'Removing allow-listed domains and their subdomains from the in-memory block catalog...' 'Stage'
 $allowListedCatalogKeys = @(
     $catalog.Keys | Where-Object {
         Test-IsAllowedNamespace -Namespace $_ -AllowedDomainList $normalizedAllowedDomains.ToArray()
@@ -612,7 +740,9 @@ $finalFailures = @(
 if ($finalFailures.Count -gt 0) {
     throw "Final validation failed for $($finalFailures.Count) entries. No rules were changed. First invalid entry: $($finalFailures[0])"
 }
-Write-Status "In-memory catalog ready: $($namespaces.Count) unique, validated NRPT namespaces." 'Success'
+$deduplicatedEntryCount = $totalInputEntries - $rejectedEntries.Count - $uniqueBeforeAllowList
+  Write-Status "In-memory catalog ready: $($namespaces.Count) unique, validated NRPT namespaces." 'Success'
+  Write-Status "Merge and deduplication summary: input=$totalInputEntries; unique-before-allow-list=$uniqueBeforeAllowList; duplicate-or-overlapping entries=$deduplicatedEntryCount." 'Success'
 Write-Status "Rejected unsupported source entries: $($rejectedEntries.Count)." $(if ($rejectedEntries.Count -eq 0) { 'Info' } else { 'Warning' })
 
 if ($rejectedEntries.Count -gt 0) {
