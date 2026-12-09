@@ -1644,49 +1644,6 @@ Rules created by Group Policy, Intune, VPN software, Windows, or another applica
 7. **Local operator-maintained known-bad list**  
    Accepts plain domains or complete URLs. URLs are reduced to exact DNS hosts before validation. Version 2.7.1 contains 42 manually reviewed entries covering documented phishing, ClickFix, agentic-framework, fraudulent-bank, and malicious backend infrastructure.
 
-##### Merge and deduplication behavior
-
-All local and remote entries are merged into one case-insensitive catalog keyed by normalized NRPT namespace. When the same hostname appears in multiple feeds or in both a feed and the local list, the script installs only one NRPT rule and retains all contributing source names for attribution.
-
-The console reports:
-
-- Total input entries
-- Unique namespaces before the allow-list
-- Duplicate or overlapping entries removed during the merge
-- Entries rejected during DNS normalization
-- Namespaces excluded by the allow-list
-- Final unique namespaces installed
-
-##### Transactional refresh model
-
-Version 2.7.1 performs a full current-feed replacement on each successful run:
-
-- Downloads every mandatory source with retry handling.
-- Parses, normalizes, validates, merges, and deduplicates all indicators in memory.
-- Applies the allow-list to the completed catalog.
-- Refuses to modify NRPT if the final catalog is empty or unexpectedly small.
-- Reads and preserves NRPT rules owned by other controls.
-- Removes only rules tagged `RMMBlockTest` after the complete replacement catalog is valid.
-- Installs the current catalog.
-- If installation fails, removes the partial replacement and restores the previous tool-owned catalog.
-
-This model removes stale tool-owned rules when domains disappear from all current feeds. A hostname remains in the catalog when at least one current source still supplies it.
-
-##### Safety and precision controls
-
-Before changing NRPT, the script:
-
-- Downloads each source with retry logic and validates that usable content was returned.
-- Extracts exact hostnames from URL and JSON IOC fields.
-- Rejects literal IP addresses because NRPT controls DNS resolution and cannot block direct-IP connections.
-- Rejects embedded wildcard, regular-expression, path, CIDR, port-qualified, service-record, and malformed DNS entries that NRPT cannot represent safely.
-- Deduplicates namespaces across all sources while retaining source attribution.
-- Applies the local allow-list as the final catalog override.
-- Requires at least 100 validated namespaces before beginning replacement.
-- Preserves non-tool NRPT rules.
-- Uses rollback protection if the new catalog cannot be installed completely.
-- Returns a nonzero exit code when the refresh cannot be completed safely.
-
 The default allow-list contains 13 approved domains and protects each listed domain plus its subdomains. Version 2.7.1 adds `fortra.com` to prevent upstream-feed false positives from blocking the legitimate Fortra domain.
 
 ##### Run the script
@@ -1718,31 +1675,6 @@ Remove all rules owned by the script:
 .\Set-DynamicNrptDomainBlock.ps1 -Remove
 ```
 
-##### Validated behavior
-
-A complete version 2.7.1 run on December 8, 2026 produced the following point-in-time results:
-
-```text
-Unique validated namespaces after allow-list: 6458
-Previous tool-owned rules removed: 5942
-Current rules added: 6458
-Skipped because another owner already manages the namespace: 0
-Failed: 0
-Rejected during source normalization: 86
-Excluded by local allow-list: 1
-```
-
-Post-installation validation confirmed:
-
-```text
-RuleObjects         : 6458
-NamespaceValues     : 6458
-UniqueNamespaces    : 6458
-DuplicateNamespaces : 0
-```
-
-The same validation confirmed that `fortra.com` was not covered by a tool-owned NRPT block rule. Feed contents and resulting namespace counts are point-in-time values and will change as upstream intelligence changes.
-
 ##### Scheduling
 
 The script is suitable for scheduled execution after interactive validation. A scheduled task should run elevated, use `-NoProgress`, start only when networking is available, and preserve the previous catalog when a mandatory feed cannot be validated.
@@ -1750,19 +1682,6 @@ The script is suitable for scheduled execution after interactive validation. A s
 ```powershell
 pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-Scripts\generic\Set-DynamicNrptDomainBlock.ps1" -NoProgress
 ```
-
-##### Limitations
-
-- NRPT blocks DNS namespaces, not complete URLs or URL paths.
-- NRPT cannot block direct connections to literal IP addresses.
-- Applications that bypass the Windows DNS client or use independent encrypted DNS may not honor NRPT rules.
-- The ThreatDefence feed provides medium/high-confidence IOC-domain coverage, not universal protection from agentic tools or agentic attacks.
-- Ohey `stats.json` is parsed conservatively for explicit IOC fields; it is not treated as an unrestricted source of every string resembling a domain.
-- Feed inclusion is threat intelligence, not permanent proof that every listed hostname remains malicious.
-- Exact-host blocking on shared infrastructure reduces collateral impact but does not independently validate every upstream classification.
-- RMM domains are dual-use. Blocking an approved RMM service can disrupt legitimate administration unless the service is allow-listed.
-- Rebuilding thousands of NRPT rules creates local rule churn and is not a replacement for enterprise protective DNS or a Secure Web Gateway.
-- This control complements, but does not replace, SmartScreen, EDR, secure web gateways, DNS filtering, firewall controls, email security, patching, or user awareness.
 
 ### `Invoke-CveRiskAssessment.ps1`
   
