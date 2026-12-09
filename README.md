@@ -1603,119 +1603,98 @@ foo.com
 ### `Set-DynamicNrptDomainBlock.ps1`
 
 **Repository path:** `generic/Set-DynamicNrptDomainBlock.ps1`  
-**Current version:** 2.6.0
+**Current version:** 2.7.1  
+**Requires:** Windows PowerShell 5.1 or PowerShell 7, an elevated session, and Windows NRPT support
 
-Creates and maintains local Windows Name Resolution Policy Table (NRPT) sinkhole rules for validated malicious or high-risk DNS namespaces. The script downloads current intelligence, builds a normalized and deduplicated replacement catalog in memory, applies the local allow-list, and then transactionally replaces only the NRPT rules owned by the tool.
+Creates and maintains local Windows Name Resolution Policy Table (NRPT) sinkhole rules for validated malicious or high-risk DNS namespaces. The script downloads current intelligence, merges all remote feeds with the local known-bad list, normalizes and deduplicates entries in memory, applies the local allow-list, and transactionally replaces only the NRPT rules owned by the tool.
 
 Every managed rule uses:
 
-```text
-Comment tag: RMMBlockTest
-Sinkhole DNS server: 127.0.0.1
-```
+- **Comment tag:** `RMMBlockTest`
+- **Sinkhole DNS server:** `127.0.0.1`
 
 Rules created by Group Policy, Intune, VPN software, Windows, or another application are preserved.
 
-#### Intelligence sources
+##### Intelligence sources
 
 1. **LOLRMM RMM domains**  
-   `https://lolrmm.io/api/rmm_domains.csv`
-
+   [LOLRMM RMM domain feed](https://lolrmm.io/api/rmm_domains.csv)  
    Provides domains associated with remote monitoring and management products. RMM products are dual-use, so approved organizational services should be added to the local allow-list before execution.
 
 2. **Phishing.Database permanent domains**  
-   `https://raw.githubusercontent.com/Phishing-Database/phishing/master/additions/permanent/domains.list`
-
+   [Phishing.Database permanent-domain feed](https://raw.githubusercontent.com/Phishing-Database/phishing/master/additions/permanent/domains.list)  
    Provides community-maintained phishing-domain intelligence.
 
 3. **OpenPhish Community Feed**  
-   `https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt`
-
-   Provides complete phishing URLs. Version 2.6.0 extracts and blocks only the exact DNS hostname from each URL. It does not derive or block the shared-hosting apex. For example, a malicious tenant under `pages.dev`, `github.io`, `vercel.app`, `blogspot.com`, or `weebly.com` is handled as an exact tenant hostname rather than blocking the entire platform.
+   [OpenPhish Community Feed](https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt)  
+   Provides complete phishing URLs. The script extracts and blocks only the exact DNS hostname from each URL. It does not derive or block a shared-hosting apex such as `pages.dev`, `github.io`, `vercel.app`, `blogspot.com`, or `weebly.com`.
 
 4. **Helpdesk campaign domains, November 2026**  
-   `https://raw.githubusercontent.com/anuragmalwranalysis/IOC/main/helpdesk%20Domain%20List%20-%20Nov%202026`
-
+   [Helpdesk campaign domain feed](https://raw.githubusercontent.com/anuragmalwranalysis/IOC/main/helpdesk%20Domain%20List%20-%20Nov%202026)  
    Provides campaign-specific Helpdesk-themed phishing indicators.
 
 5. **ThreatDefence agentic-framework IOC domains**  
-   [ThreatDefence agentic attack domain feed](https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt)
+   [ThreatDefence agentic attack domain feed](https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/feeds/domains.txt)  
+   Provides medium- and high-confidence domain indicators associated with reported agentic attack frameworks and related campaigns. This is IOC-domain coverage, not universal prevention of agentic attacks.
 
-   Provides medium- and high-confidence domain indicators associated with reported agentic attack frameworks and related campaigns. This is IOC-domain coverage, not universal prevention of agentic attacks. It does not imply that every agentic tool contacts every listed domain and does not cover unlisted infrastructure, direct-IP connections, or DNS resolution paths that bypass Windows NRPT.
+6. **Ohey web-threat statistics IOC fields**  
+   [Ohey web-threat statistics JSON](https://ohey.ca/threats/stats.json)  
+   Version 2.7.1 downloads the JSON and uses an iterative, stack-based parser to extract only explicit host, domain, hostname, URL, and sample-URL fields. It accepts common defanged forms such as `[.]`, `hxxp://`, and `hxxps://`, reduces URLs to exact DNS hosts, and avoids recursive traversal so large or deeply nested JSON does not cause a PowerShell call-depth overflow. If the schema exposes no usable IOC fields, the script stops before modifying existing NRPT rules.
 
-6. **Local operator-maintained known-bad list**
+7. **Local operator-maintained known-bad list**  
+   Accepts plain domains or complete URLs. URLs are reduced to exact DNS hosts before validation. Version 2.7.1 contains 42 manually reviewed entries covering documented phishing, ClickFix, agentic-framework, fraudulent-bank, and malicious backend infrastructure.
 
-   Accepts plain domains or complete URLs. URLs are reduced to their exact DNS hostname before validation.
+##### Merge and deduplication behavior
 
-```powershell
-$KnownBadEntries = @(
-    'https://cladesktop-apps.com/',
-    'https://teams-cloud.live/',
-    'codes-team.com',
-    'setup-assistant.com',
-    'monkeysholder.info'
-)
-```
+All local and remote entries are merged into one case-insensitive catalog keyed by normalized NRPT namespace. When the same hostname appears in multiple feeds or in both a feed and the local list, the script installs only one NRPT rule and retains all contributing source names for attribution.
 
-#### Transactional refresh model
+The console reports:
 
-Version 2.6.0 performs a full current-feed replacement on each successful run:
+- Total input entries
+- Unique namespaces before the allow-list
+- Duplicate or overlapping entries removed during the merge
+- Entries rejected during DNS normalization
+- Namespaces excluded by the allow-list
+- Final unique namespaces installed
 
-1. Download every mandatory source with retries.
-2. Parse, normalize, validate, and deduplicate all indicators in memory.
-3. Preserve all contributing source names when the same hostname appears in multiple feeds.
-4. Apply the allow-list to the completed catalog.
-5. Refuse to modify NRPT if the final catalog is empty or unexpectedly small.
-6. Read and preserve NRPT rules owned by other controls.
-7. Remove only rules tagged `RMMBlockTest` after the complete replacement catalog is valid.
-8. Install the current catalog.
-9. If installation fails, remove the partial replacement and restore the previous tool-owned catalog.
+##### Transactional refresh model
+
+Version 2.7.1 performs a full current-feed replacement on each successful run:
+
+- Downloads every mandatory source with retry handling.
+- Parses, normalizes, validates, merges, and deduplicates all indicators in memory.
+- Applies the allow-list to the completed catalog.
+- Refuses to modify NRPT if the final catalog is empty or unexpectedly small.
+- Reads and preserves NRPT rules owned by other controls.
+- Removes only rules tagged `RMMBlockTest` after the complete replacement catalog is valid.
+- Installs the current catalog.
+- If installation fails, removes the partial replacement and restores the previous tool-owned catalog.
 
 This model removes stale tool-owned rules when domains disappear from all current feeds. A hostname remains in the catalog when at least one current source still supplies it.
 
-#### Safety and precision controls
+##### Safety and precision controls
 
 Before changing NRPT, the script:
 
 - Downloads each source with retry logic and validates that usable content was returned.
-- Extracts exact hostnames from URL feeds.
+- Extracts exact hostnames from URL and JSON IOC fields.
 - Rejects literal IP addresses because NRPT controls DNS resolution and cannot block direct-IP connections.
-- Rejects embedded wildcard, regular-expression, path, CIDR, port-qualified, and malformed DNS entries that NRPT cannot represent safely.
-- Deduplicates namespaces across all feeds while retaining source attribution.
+- Rejects embedded wildcard, regular-expression, path, CIDR, port-qualified, service-record, and malformed DNS entries that NRPT cannot represent safely.
+- Deduplicates namespaces across all sources while retaining source attribution.
 - Applies the local allow-list as the final catalog override.
 - Requires at least 100 validated namespaces before beginning replacement.
 - Preserves non-tool NRPT rules.
 - Uses rollback protection if the new catalog cannot be installed completely.
 - Returns a nonzero exit code when the refresh cannot be completed safely.
 
-The local allow-list permits each listed domain and its subdomains. The current defaults protect approved GitHub, Python package, and Google Workspace services:
+The default allow-list contains 13 approved domains and protects each listed domain plus its subdomains. Version 2.7.1 adds `fortra.com` to prevent upstream-feed false positives from blocking the legitimate Fortra domain.
 
-```powershell
-$AllowedDomains = @(
-    'github.com',
-    'raw.githubusercontent.com',
-    'pypi.org',
-    'pythonhosted.org',
-    'githubassets.com',
-    'objects.githubusercontent.com',
-    'release-assets.githubusercontent.com',
-    'media.githubusercontent.com',
-    'gist.githubusercontent.com',
-    'docs.google.com',
-    'drive.google.com',
-    'accounts.google.com'
-)
-```
-
-Review and adapt this allow-list before deployment in another environment.
-
-#### Run the script
+##### Run the script
 
 Run from an elevated PowerShell session:
 
 ```powershell
 Set-Location '.\generic'
-
 .\Set-DynamicNrptDomainBlock.ps1
 ```
 
@@ -1739,42 +1718,52 @@ Remove all rules owned by the script:
 .\Set-DynamicNrptDomainBlock.ps1 -Remove
 ```
 
-#### Successful validation example
+##### Validated behavior
 
-A validated version 2.6.0 run produced:
+A complete version 2.7.1 run on December 8, 2026 produced the following point-in-time results:
 
 ```text
-Unique validated namespaces after allow-list: 5275
-Previous tool-owned rules removed: 5275
-Current rules added: 5275
+Unique validated namespaces after allow-list: 6458
+Previous tool-owned rules removed: 5942
+Current rules added: 6458
 Skipped because another owner already manages the namespace: 0
 Failed: 0
+Rejected during source normalization: 86
+Excluded by local allow-list: 1
 ```
 
-Feed counts are point-in-time values and will change as upstream intelligence changes.
+Post-installation validation confirmed:
 
-#### Scheduling
+```text
+RuleObjects         : 6458
+NamespaceValues     : 6458
+UniqueNamespaces    : 6458
+DuplicateNamespaces : 0
+```
 
-The script is suitable for scheduled execution after interactive validation. A scheduled task should run the script elevated, use `-NoProgress`, start only when networking is available, and preserve the previous catalog when a mandatory feed cannot be validated.
+The same validation confirmed that `fortra.com` was not covered by a tool-owned NRPT block rule. Feed contents and resulting namespace counts are point-in-time values and will change as upstream intelligence changes.
 
-Example command line:
+##### Scheduling
+
+The script is suitable for scheduled execution after interactive validation. A scheduled task should run elevated, use `-NoProgress`, start only when networking is available, and preserve the previous catalog when a mandatory feed cannot be validated.
 
 ```powershell
 pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-Scripts\generic\Set-DynamicNrptDomainBlock.ps1" -NoProgress
 ```
 
-#### Limitations
+##### Limitations
 
 - NRPT blocks DNS namespaces, not complete URLs or URL paths.
 - NRPT cannot block direct connections to literal IP addresses.
 - Applications that bypass the Windows DNS client or use independent encrypted DNS may not honor NRPT rules.
 - The ThreatDefence feed provides medium/high-confidence IOC-domain coverage, not universal protection from agentic tools or agentic attacks.
+- Ohey `stats.json` is parsed conservatively for explicit IOC fields; it is not treated as an unrestricted source of every string resembling a domain.
 - Feed inclusion is threat intelligence, not permanent proof that every listed hostname remains malicious.
-- Exact-host blocking on shared infrastructure reduces collateral impact but does not validate every upstream classification independently.
+- Exact-host blocking on shared infrastructure reduces collateral impact but does not independently validate every upstream classification.
+- RMM domains are dual-use. Blocking an approved RMM service can disrupt legitimate administration unless the service is allow-listed.
 - Rebuilding thousands of NRPT rules creates local rule churn and is not a replacement for enterprise protective DNS or a Secure Web Gateway.
 - This control complements, but does not replace, SmartScreen, EDR, secure web gateways, DNS filtering, firewall controls, email security, patching, or user awareness.
 
----
 ### `Invoke-CveRiskAssessment.ps1`
   
 Performs a read-only, evidence-driven CVE assessment from a plain-text list of CVE identifiers. The script automatically downloads or reuses the current CISA Known Exploited Vulnerabilities catalog and FIRST EPSS daily feed, retrieves NVD CVSS and description evidence, and exports structured CSV, JSON, Excel, and feed-manifest artifacts.
