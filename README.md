@@ -24,6 +24,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#ssh-cve-validatorps1) | [SSH-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
     - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
     - [Help](#assetattributionengine-v210psm1) | [AssetAttributionEngine-v2.1.0.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine-v2.1.0.psm1)
+    - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
     - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
     - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
   - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
@@ -2331,4 +2332,27 @@ Key structured fields include endpoint and alias identifiers, DNS resolution evi
 Required companion module for `NGINX-CVE-Validator-v2.1.0.ps1`. The module performs read-only, evidence-based provider and management attribution using input metadata, DNS and CNAME chains, authoritative nameservers, reverse DNS, official cloud-provider IP ranges, HTTP response headers, redirect destinations, response-body fingerprints, and Azure managed-platform signals.
 
 The module distinguishes generic cloud-network attribution from managed-platform evidence. A Microsoft Azure service-tag match identifies Azure network space only and does not automatically establish organizational ownership or customer patch responsibility. Managed-hosting and managed-likely classifications remain evidence leads for ownership validation rather than proof of security or patch status.
+
+#### IIS-CVE-Validator.ps1
+
+**Repository path:** `generic/IIS-CVE-Validator.ps1`  
+**Companion module:** `generic/AssetAttributionEngine-v2.1.0.psm1`
+
+Read-only, evidence-oriented assessment of externally reachable Microsoft IIS / HTTP.sys endpoints and relevant CVE exposure. The validator accepts a target list, consolidates resolved endpoints and aliases, checks publicly observable HTTP and protocol behavior, and records evidence and limitations rather than treating an IIS banner or CVE match as proof of exploitability.
+
+The companion attribution module helps distinguish public-path hosting and Cloudflare traversal from actual management or patch ownership. Remote observations cannot establish the installed Windows/HTTP.sys patch level on their own; important findings require authoritative server-side validation.
+
+##### Usage
+
+Run from the `generic` directory with a text file containing the target hosts or IP addresses:
+
+```powershell
+.\IIS-CVE-Validator.ps1 -InputPath '.\iis-targets.txt' -IncludeHttpFallback -ShowAliases
+```
+
+##### Interpretation and limitations
+- Public product and protocol evidence is a validation lead, not confirmation that a specific CVE is exploitable.
+- Cloudflare traversal, hosting attribution, affected-version evidence, and server ownership are separate conclusions.
+- An inconclusive or not-detected result does not establish that a vulnerability is absent.
+- Review `Get-Help .\IIS-CVE-Validator.ps1 -Full` for the installed script's exact options and coverage before use.
 
