@@ -1,18 +1,18 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:EngineVersion = '2.2.0'
+$script:EngineVersion = '2.3.0'
 $script:Catalog = $null
 $script:CacheDirectory = $null
 $script:TimeoutSeconds = 20
 
 $script:ManagedProfiles = @(
-    [pscustomobject]@{ Name='Kinsta'; ServiceType='Managed WordPress'; CNameSuffixes=@('kinsta.cloud','kinstacdn.com'); NsSuffixes=@(); HeaderNames=@('X-Kinsta-Cache','X-Kinsta-Edge','Ki-Cache-Type'); HostSuffixes=@() },
-    [pscustomobject]@{ Name='WordPress.com'; ServiceType='Managed WordPress'; CNameSuffixes=@('wordpress.com'); NsSuffixes=@('wordpress.com'); HeaderNames=@('X-ac','X-hacker'); HostSuffixes=@('wordpress.com') },
+    [pscustomobject]@{ Name='Kinsta'; ServiceType='Managed WordPress'; CNameSuffixes=@('kinsta.cloud','kinstacdn.com','kinsta.app'); NsSuffixes=@(); HeaderNames=@('X-Kinsta-Cache','X-Kinsta-Edge','Ki-Cache-Type'); HostSuffixes=@() },
+    [pscustomobject]@{ Name='WordPress.com'; ServiceType='Managed WordPress'; CNameSuffixes=@('wordpress.com','automattic.com'); NsSuffixes=@('wordpress.com','automattic.com'); HeaderNames=@('X-ac','X-hacker'); HostSuffixes=@('wordpress.com') },
     [pscustomobject]@{ Name='WordPress VIP'; ServiceType='Managed WordPress'; CNameSuffixes=@('wpcomvip.com','go-vip.net'); NsSuffixes=@(); HeaderNames=@('X-ac','X-hacker'); HostSuffixes=@() },
     [pscustomobject]@{ Name='WP Engine'; ServiceType='Managed WordPress'; CNameSuffixes=@('wpenginepowered.com'); NsSuffixes=@(); HeaderNames=@('X-WPE','X-Cacheable'); HostSuffixes=@() },
-    [pscustomobject]@{ Name='Pantheon'; ServiceType='Managed Web Platform'; CNameSuffixes=@('pantheonsite.io'); NsSuffixes=@(); HeaderNames=@('X-Pantheon-Styx-Hostname'); HostSuffixes=@(); ServerPatterns=@('(?i)^Pantheon$') },
+    [pscustomobject]@{ Name='Pantheon'; ServiceType='Managed Web Platform'; CNameSuffixes=@('pantheonsite.io','getpantheon.com'); NsSuffixes=@(); HeaderNames=@('X-Pantheon-Styx-Hostname'); HostSuffixes=@(); ServerPatterns=@('(?i)^Pantheon$') },
     [pscustomobject]@{ Name='Pressable'; ServiceType='Managed WordPress'; CNameSuffixes=@('pressable.com'); NsSuffixes=@(); HeaderNames=@('X-Pressable-Info'); HostSuffixes=@() },
     [pscustomobject]@{ Name='Flywheel'; ServiceType='Managed WordPress'; CNameSuffixes=@('getflywheel.com','flywheelsites.com'); NsSuffixes=@(); HeaderNames=@('X-FW-Server'); HostSuffixes=@() },
     [pscustomobject]@{ Name='Shopify'; ServiceType='Managed Commerce SaaS'; CNameSuffixes=@('myshopify.com'); NsSuffixes=@(); HeaderNames=@('X-ShopId','X-Shopify-Stage'); HostSuffixes=@('myshopify.com') },
@@ -27,10 +27,14 @@ $script:ManagedProfiles = @(
     [pscustomobject]@{ Name='Azure App Service'; ServiceType='Managed PaaS'; CNameSuffixes=@('azurewebsites.net'); NsSuffixes=@(); HeaderNames=@('X-Azure-Ref'); HostSuffixes=@('azurewebsites.net') },
     [pscustomobject]@{ Name='AWS Amplify'; ServiceType='Managed Application Platform'; CNameSuffixes=@('amplifyapp.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@('amplifyapp.com') },
     [pscustomobject]@{ Name='Cloudways'; ServiceType='Managed Cloud Hosting'; CNameSuffixes=@('cloudwaysapps.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@('cloudwaysapps.com') },
-    [pscustomobject]@{ Name='Combell'; ServiceType='Managed Web Hosting'; CNameSuffixes=@('combell.net','combell.com','webbuilder-online.com'); NsSuffixes=@('combell.net'); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='Combell'; ServiceType='Managed Web Hosting'; CNameSuffixes=@('combell.net','combell.com','webbuilder-online.com','mailprotect.be','powermail.be'); NsSuffixes=@('combell.net'); HeaderNames=@(); HostSuffixes=@() },
     [pscustomobject]@{ Name='OpenSRS / Tucows'; ServiceType='Managed Email or Web Service'; CNameSuffixes=@('hostedemail.com','emailhome.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
-    [pscustomobject]@{ Name='Newfold Digital'; ServiceType='Shared or Managed Hosting'; CNameSuffixes=@('eigbox.net','bluehost.com','netfirms.com'); NsSuffixes=@('netfirms.com','bluehost.com'); HeaderNames=@(); HostSuffixes=@() },
-    [pscustomobject]@{ Name='GreenGeeks'; ServiceType='Managed Web Hosting'; CNameSuffixes=@('greengeeks.net'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='Newfold Digital'; ServiceType='Shared or Managed Hosting'; CNameSuffixes=@('eigbox.net','bluehost.com','netfirms.com','unifiedlayer.com'); NsSuffixes=@('netfirms.com','bluehost.com'); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='GreenGeeks'; ServiceType='Managed Web Hosting'; CNameSuffixes=@('greengeeks.net','greengeeks.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='Nexicom'; ServiceType='Hosting provider indicator'; CNameSuffixes=@('nexicom.net'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='Exabytes / MSHosting'; ServiceType='Hosting provider indicator'; CNameSuffixes=@('mschosting.com','exabytes.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='PebbleHost'; ServiceType='Hosting provider indicator'; CNameSuffixes=@('pebblehost.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
+    [pscustomobject]@{ Name='Limestone Networks'; ServiceType='Hosting provider indicator'; CNameSuffixes=@('limestonenetworks.com'); NsSuffixes=@(); HeaderNames=@(); HostSuffixes=@() },
     [pscustomobject]@{ Name='GoDaddy Managed WordPress'; ServiceType='Managed WordPress'; CNameSuffixes=@(); NsSuffixes=@(); HeaderNames=@('X-GD-Cache'); HostSuffixes=@() }
 )
 
@@ -182,7 +186,7 @@ function Initialize-AssetAttributionEngine {
     $script:Catalog=[pscustomobject]@{ Version=$script:EngineVersion; RetrievedUtc=[datetime]::UtcNow.ToString('o'); Ranges=$ranges.ToArray(); Profiles=$script:ManagedProfiles; SourceCounts=[pscustomobject]$sourceCounts }
     Write-AttributionStatus "Dynamic range catalog ready: $($ranges.Count) CIDR entries." Success
     Write-AttributionStatus "Managed-platform fingerprint profiles: $($script:ManagedProfiles.Count)." Success
-    Write-AttributionStatus 'Generic AWS, Google Cloud, Oracle Cloud, and DigitalOcean matches are treated as likely customer-managed infrastructure. Azure service-tag matches identify Microsoft network space only; Azure ownership and patch responsibility remain unknown without stronger platform evidence.' Info
+    Write-AttributionStatus 'Generic AWS, Google Cloud, Oracle Cloud, and DigitalOcean matches identify network providers, not organization management. Azure service-tag matches identify Microsoft network space only; Azure ownership and patch responsibility remain unknown without stronger platform evidence.' Info
     Write-Host ''
     return $script:Catalog
 }
@@ -217,11 +221,30 @@ function Test-Suffix { param([string]$Value,[string[]]$Suffixes) foreach ($suffi
 
 function Get-AssetProviderAttribution {
     [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][string]$Target,[AllowNull()]$InputMetadata,[AllowNull()]$Headers,[AllowNull()][string]$EffectiveUrl,[AllowNull()][string]$RedirectDestination,[AllowNull()][string]$Content,[bool]$CloudflareDetected=$false,[AllowNull()][string]$CloudflareIndicators)
+    param([Parameter(Mandatory=$true)][string]$Target,[AllowNull()]$InputMetadata,[AllowNull()]$Headers,[AllowNull()][string]$EffectiveUrl,[AllowNull()][string]$RedirectDestination,[AllowNull()][string]$Content,[bool]$CloudflareDetected=$false,[AllowNull()][string]$CloudflareIndicators,[AllowNull()][string]$ObservedAddress)
     if ($null -eq $script:Catalog){Initialize-AssetAttributionEngine|Out-Null}
     $uri=if ($Target -match '^(?i)https?://'){[uri]$Target}else{[uri]("https://"+$Target.Trim('/'))}
     $hostName=$uri.Host.ToLowerInvariant();$dns=Get-DnsEvidence $hostName;$explicit=Get-ExplicitAssetManagement $InputMetadata
+    if (-not [string]::IsNullOrWhiteSpace($ObservedAddress)) {
+        $parsedObserved=$null
+        if ([Net.IPAddress]::TryParse($ObservedAddress,[ref]$parsedObserved)) {
+            $normalizedObserved=$parsedObserved.IPAddressToString
+            $dns.Addresses=@(@($dns.Addresses)+@($normalizedObserved)|Sort-Object -Unique)
+            try {
+                $observedPtr=[Net.Dns]::GetHostEntry($normalizedObserved).HostName
+                if ($observedPtr) { $dns.ReverseDns=@(@($dns.ReverseDns)+@($observedPtr.TrimEnd('.').ToLowerInvariant())|Sort-Object -Unique) }
+            } catch {}
+        }
+    }
     $effectiveHost=$hostName;if ($EffectiveUrl){try{$effectiveHost=([uri]$EffectiveUrl).Host.ToLowerInvariant()}catch{}}
+    # Provider-specific response-header values are evaluated separately from header presence.
+    # A generic X-Powered-By header is not evidence of WP Engine.
+    $wpEnginePoweredBy=$false
+    if ($Headers -is [Collections.IDictionary]) {
+        foreach ($key in @($Headers.Keys)) {
+            if ([string]$key -ieq 'X-Powered-By' -and [string]$Headers[$key] -match '(?i)\bwp\s*engine\b') { $wpEnginePoweredBy=$true }
+        }
+    }
     $azureIndicators=New-Object 'System.Collections.Generic.List[string]'
     $azureSupportingIndicators=New-Object 'System.Collections.Generic.List[string]'
     $azureArrAffinity=$false;$azureArrAffinitySameSite=$false;$azureWebsitesHost=$false;$azureStrongHeader=$false
@@ -269,7 +292,7 @@ function Get-AssetProviderAttribution {
             $serverValue=$null;foreach($key in @($Headers.Keys)){if([string]$key -ieq 'Server'){$serverValue=[string]$Headers[$key];break}}
             foreach($pattern in @(Get-SafeProperty $profile 'ServerPatterns')){if(-not [string]::IsNullOrWhiteSpace([string]$pattern) -and -not [string]::IsNullOrWhiteSpace($serverValue) -and $serverValue -match $pattern){$score+=80;$local.Add("Server header $serverValue matched $pattern")|Out-Null}}
         }
-        if($score -ge 60){$provider=$profile.Name;$serviceType=$profile.ServiceType;$responsibility='Provider';$hostingConfidence=if($score -ge 90){'High'}else{'Medium'};foreach($item in $local){$signals.Add($item)|Out-Null};break}
+        if($score -ge 60){$provider=$profile.Name;$serviceType=$profile.ServiceType;$responsibility=if($profile.ServiceType -eq 'Hosting provider indicator'){'Unknown'}else{'Provider'};$hostingConfidence=if($score -ge 90){'High'}else{'Medium'};foreach($item in $local){$signals.Add($item)|Out-Null};break}
     }
     # GoDaddy infrastructure evidence is not evidence of a managed WordPress product.
     # Preserve the hosting clue without assigning OS patch responsibility.
@@ -298,11 +321,15 @@ function Get-AssetProviderAttribution {
     }
     $matches=New-Object 'System.Collections.Generic.List[object]'
     foreach($address in @($dns.Addresses)){foreach($range in @($script:Catalog.Ranges)){if(Test-IpInCidr $address $range.Cidr){$matches.Add([pscustomobject]@{Address=$address;Provider=$range.Provider;ServiceType=$range.ServiceType;Responsibility=$range.Responsibility;Cidr=$range.Cidr;Source=$range.Source})|Out-Null}}}
+    if (-not $provider -and $wpEnginePoweredBy) {
+        $provider='WP Engine';$serviceType='Managed WordPress';$responsibility='Provider';$hostingConfidence='High'
+        $signals.Add('X-Powered-By response header explicitly identifies WP Engine')|Out-Null
+    }
     if(-not$provider){$preferred=@($matches|Where-Object{$_.Provider -ne 'Cloudflare'}|Select-Object -First 1);if($preferred.Count -gt 0){$m=$preferred[0];$provider=$m.Provider;$serviceType=$m.ServiceType;$responsibility=$m.Responsibility;$hostingConfidence='Medium';$signals.Add("$($m.Address) matched $($m.Cidr) from $($m.Source)")|Out-Null}}
     if($explicit.Found){$status=$explicit.Status;$patch=$explicit.PatchResponsibility;$confidence=$explicit.Confidence;$basis='Explicit input metadata';$evidence=$explicit.Evidence}
-    elseif($responsibility -eq 'Provider'){$status='Assumed Provider Managed';$patch='No';$confidence=$hostingConfidence;$basis='Managed-platform attribution';$evidence=(@($signals)-join'; ');if($provider -eq 'Plesk-hosted environment'){$evidence += '. Plesk proves a hosting control-panel environment, not contractual patch ownership; confirm the hosting operator before closing remediation.'}}
+    elseif($responsibility -eq 'Provider'){$status='Assumed Provider Managed';$patch='Unknown - organization application responsibilities not established';$confidence=$hostingConfidence;$basis='Managed-platform attribution';$evidence=((@($signals)-join'; ')+'. Managed-platform evidence does not establish organization ownership or contractual patch responsibility.');if($provider -eq 'Plesk-hosted environment'){$evidence += '. Plesk proves a hosting control-panel environment, not contractual patch ownership; confirm the hosting operator before closing remediation.'}}
     elseif($responsibility -eq 'ManagedLikely'){$status='Managed-Likely Azure Platform';$patch='Unknown - platform/front-end signal; custom container or backend ownership not established';$confidence=$hostingConfidence;$basis='Strong Azure managed-platform response evidence';$evidence=((@($signals)-join'; ')+'. Excluded from direct internal NGINX patch queue pending confirmation of built-in platform versus custom container/backend.')}
-    elseif($responsibility -eq 'Customer'){$status='Assumed Organization/Customer Managed';$patch='Likely Yes';$confidence=$hostingConfidence;$basis='Generic cloud/IaaS attribution';$evidence=((@($signals)-join'; ')+'. Generic cloud infrastructure normally leaves guest software and workload patching with the customer; responsibility remains an operational assumption pending ownership confirmation.')}
+    elseif($responsibility -eq 'Customer'){$status='Unknown';$patch='Unknown';$confidence='Low';$basis='Generic cloud/IaaS network attribution only';$evidence=((@($signals)-join'; ')+'. Public cloud network membership does not establish organization management or patch responsibility.')}
     else{$status='Unknown';$patch='Unknown';$confidence='Low';$basis='No decisive provider or organization-controlled network evidence';$evidence='No recognized explicit value or decisive dynamic provider signal was established. DNS-provider identity alone is not hosting or patch-responsibility evidence.'}
     $risk=if($status -eq 'Managed-Likely Azure Platform'){'MANAGED-LIKELY - Verify Azure service model; exclude from direct patch queue'}elseif(($patch -eq 'Yes' -or $patch -eq 'Likely Yes') -and (-not$CloudflareDetected)){'HIGH ATTENTION - Customer-managed and Cloudflare not confirmed'}elseif($status -eq 'Unknown' -and (-not$CloudflareDetected)){'REVIEW - Management unknown and Cloudflare not confirmed'}else{'Standard review'}
     return [pscustomobject][ordered]@{
