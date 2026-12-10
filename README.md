@@ -9,7 +9,7 @@ Entries with documentation in this README jump to the corresponding section belo
   - **[Folder: generic/](#section-generic-directory)**
     - [Help](#base64toolps1) | [Base64Tool.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Base64Tool.ps1)
     - [Help](#test-feeds3ps1) | [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
-  - [Help](#set-edgepqcmodeps1) | [Set-EdgePqcMode.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-EdgePqcMode.ps1)
+    - [Help](#set-edgepqcmodeps1) | [Set-EdgePqcMode.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-EdgePqcMode.ps1)
     - [Help](#check-artexsetup-v110ps1) | [Check-ArtexSetup-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup-v1.1.0.ps1)
     - [Help](#start-artexwebassessment-v110ps1) | [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
     - [Help](#domains2ipsipv4onlyps1) | [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
@@ -20,11 +20,11 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#setadaptormetricwired_highestps1) | [SetAdaptorMetricWired_Highest.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SetAdaptorMetricWired_Highest.ps1)
     - [Help](#crt_enumps1) | [crt_enum.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/crt_enum.ps1)
     - [Help](#set-dynamicnrptdomainblockps1) | [Set-DynamicNrptDomainBlock.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-DynamicNrptDomainBlock.ps1)
-    - [Help](#wp-cve-validatorps1) | [WP-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/WP-CVE-Validator.ps1)
-    - [Help](#ssh-cve-validatorps1) | [SSH-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
-    - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
-    - [Help](#assetattributionengine-v210psm1) | [AssetAttributionEngine-v2.1.0.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine-v2.1.0.psm1)
-    - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
+    - [Help](#wp-cve-validatorps1) | [WP-CVE-Validator.ps1 (WordPress / PHP CVEs)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/WP-CVE-Validator.ps1)
+    - [Help](#ssh-cve-validatorps1) | [SSH-CVE-Validator.ps1 (OpenSSH / Terrapin / regreSSHion)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
+    - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1 (NGINX / HTTP2 / HTTP3)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
+    - [Help](#assetattributionenginepsm1) | [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1)
+    - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1 (IIS / NemesIIS / HTTP.sys)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
     - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
     - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
   - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
@@ -1867,492 +1867,154 @@ Get-Help .\Invoke-PythonRepositorySecurityScan.ps1 -Full
 - The orchestrator does not replace manual code review, deployment validation, runtime testing, or verification of compensating controls.
 
 ### `WP-CVE-Validator.ps1`
-  
+
+**Common name:** WordPress / PHP CVE Validator (including PHP-FPM)
+
 **Repository path:** `generic/WP-CVE-Validator.ps1`  
-**Current version:** 4.0.0
+**Version:** 4.1.0  
+**Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
-`WP-CVE-Validator.ps1` is an evidence-first, read-only PowerShell tool for assessing public WordPress and PHP deployments against a curated vulnerability catalog. Version 4.0.0 preserves the existing WordPress Core, plugin, safe behavioral, Cloudflare, managed-hosting, threat-intelligence, and evidence-export functionality while refactoring PHP assessment into a data-driven vulnerability catalog.
+Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/EPSS enrichment, Cloudflare public-path checks, and shared DNS/hosting/management attribution. Version and exposure evidence are not automatic proof of exploitability.
 
-The PHP catalog records each vulnerability's affected branches, first fixed release, applicable runtime component, exploit prerequisites, authoritative validation requirements, temporary mitigation, and security-release group. The generic PHP evaluator consumes that metadata, allowing future PHP CVEs to be added primarily as catalog entries rather than duplicated procedural code.
+#### CVE coverage
 
-The tool keeps asset applicability separate from threat intelligence. NVD CVSS, CISA KEV, and FIRST EPSS enrich the exported evidence, but affected-version evidence is not treated as reproduced exploitation. Public version strings are leads; package revisions, vendor advisories, hosting-provider evidence, container images, and effective worker versions remain authoritative for final patch validation.
+**WordPress Core**
+- **CVE-2017-5487**: WordPress REST API user enumeration. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-119977**: WordPress upgrade-window installer exposure / RCE eligibility. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-60137**: WP_Query author exclusion SQL injection. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-63030**: REST batch-route confusion. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-65640**: Imagick/Ghostscript upload-related RCE. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-87902**: Page-template path traversal / local file inclusion. CVSS: see current NVD/CVE evidence.
 
-###### What the tool does
-- Detects publicly observable WordPress installations and Core versions.
-- Inventories exposed plugins and themes and records the evidence source for each component.
-- Detects public PHP runtime indicators and extracts a PHP version when one is exposed.
-- Correlates reliable WordPress, plugin, theme, and PHP versions with catalogued affected ranges or branch-specific fixed releases.
-- Uses a data-driven PHP catalog and a generic `Get-PhpCveAssessment` evaluator rather than one hardcoded PHP routine per CVE.
-- Preserves per-CVE prerequisites for PHP-FPM, PHP-CGI, sessions, streams, PHAR, SOAP, DOM, XML, backtrace, and worker-state issues.
-- Performs safe, read-only behavioral, differential, and prerequisite checks where public validation is useful and non-destructive.
-- Downloads or reuses the current CISA KEV catalog and FIRST EPSS daily feed.
-- Retrieves NVD CVSS scores, severity, vectors, and scoring sources for catalogued CVEs.
-- Caches KEV, EPSS, and NVD evidence under `%LOCALAPPDATA%\WP-CVE-Validator\ThreatCache` for 24 hours by default.
-- Exports CVSS, KEV, EPSS, affected-version evidence, behavior evidence, prerequisites, and contextual dispositions to CSV and JSON.
-- Creates a threat-intelligence manifest containing source URLs, timestamps, hashes, record counts, KEV metadata, and NVD attribution.
-- Identifies Cloudflare response-path indicators without assuming that Cloudflare completely protects or conceals the origin.
-- Performs evidence-based managed-hosting attribution using DNS, reverse DNS, nameservers, redirects, and HTTP response headers.
-- Deduplicates aggregate results by canonical application while preserving target-level evidence.
-- Generates PHP fixed-version boundary tests from catalog data and validates CSV/JSON export integrity before completing.
+**WordPress plugins**
+- **CVE-2026-1492**: User Registration plugin privilege escalation. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-19949**: All-in-One WP Migration vulnerability. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-23550**: Modular Connector unauthenticated privilege escalation. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-78006**: The Events Calendar vulnerability. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-83627**: Hummingbird Performance vulnerability. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-85097**: Bricksforge arbitrary file upload / RCE. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-8809**: Advanced Custom Fields: Extended privilege escalation. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-114432**: Contact Form 7 arbitrary file upload. CVSS: see current NVD/CVE evidence.
 
-###### PHP catalog architecture
+**PHP runtime**
+- **CVE-2026-109618**: PHP out-of-memory corruption / possible RCE. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-109619**: PHP stale request-owned state / possible RCE. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129289**: PHP-FPM FastCGI connection-reuse request smuggling. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-115560**: Session serializer mismatch / unsafe deserialization. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-126714**: Partial session-file overwrite race. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129496**: Timezone-cache use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129481**: Interrupted session-shutdown use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129474**: PHP 8.5 magic-method backtrace use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129182**: PHP 8.5 fatal-error backtrace use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129291**: PHP-FPM epoll use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-127960**: Folded HTTP response-header denial of service. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-128064**: Mixed-case HTTPS/FTPS stream scheme downgrade. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-128090**: PHAR OpenSSL signature algorithm downgrade. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129538**: PHP-CGI PATH_INFO out-of-bounds access. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-15353**: SOAP malformed array-dimension information disclosure. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129506**: SOAP/XML DTD entity-reference use-after-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129501**: PHP 8.4 DOM serialization double-free. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-129292**: PHP-FPM status-page cross-site scripting. CVSS: see current NVD/CVE evidence.
 
-PHP vulnerabilities are defined by `Get-PhpVulnerabilityCatalog`. A typical entry includes:
+**Additional baseline:** `WP-CORE-2026-10-28` checks the WordPress security backport baseline (not a CVE).
 
-```text
-CVE
-Title
-Component
-Severity
-FixedByBranch
-AppliesTo
-Prerequisites
-AuthoritativeChecks
-TemporaryMitigation
-Release
-```
-
-The shared evaluator returns evidence-based outcomes such as:
-
-- **Affected PHP Version - Update to `<fixed release>` or Later**
-- **PHP Version at or Above Fixed `<branch>` Release**
-- **Legacy PHP Branch - Backport or Migration Evidence Required**
-- **Not Applicable to Catalogued Affected PHP Branches**
-- **Potentially Exposed PHP Application - Runtime Version Not Publicly Confirmed**
-- **Inconclusive - PHP Runtime Not Publicly Confirmed**
-
-Version eligibility does not prove that a CVE's component and configuration prerequisites exist. The result evidence lists the required on-host, package, container, control-panel, or provider checks for each CVE.
-
-###### Vulnerability coverage
-
-Version 4.0.0 contains **32 unique CVE identifiers** across WordPress Core, WordPress plugins, and PHP runtime components, plus the separate `WP-CORE-2026-10-28` WordPress security-baseline assessment.
-
-####### WordPress October 28, 2026 security baseline
-- **WP-CORE-2026-10-28:** Compares an observed WordPress Core version with the corresponding October 28, 2026 security backport for branches 4.7 through 7.1, including WordPress 7.1.4, 7.0.8, 6.9.11, and 6.8.12.
-- Sends differential read-only requests to `/wp-content/upgrade/`, `/wp-content/upgrade/index.php`, and a randomized nonexistent child path.
-- Records status codes, effective URLs, response sizes, body signatures, directory-listing markers, installer markers, and soft-404 similarity.
-- Reports an exposed prerequisite only when a credible upgrade-directory or installer signal differs from the randomized control and remains under the expected upgrade path.
-- Does not label the upgrade-window RCE as reproduced. A negative point-in-time check does not prove that the transient artifact would be unreachable during a real update.
-
-####### WordPress Core CVEs
-- **CVE-2017-5487:** Safely checks the WordPress REST users endpoint. Public user enumeration on WordPress 4.7.0 can be classified as confirmed vulnerable behavior. The same behavior on a newer or unknown Core version is reported as an observed exposure without falsely attributing the historical CVE.
-- **CVE-2026-119977:** WordPress Core upgrade-window staged-installer RCE eligibility. Reuses the Core branch-version matrix and upgrade-path evidence instead of sending duplicate probes.
-- **CVE-2026-60137:** WordPress `WP_Query` SQL-injection eligibility involving `author__not_in`, assessed with a safe differential prerequisite probe rather than SQL payloads.
-- **CVE-2026-63030:** WordPress REST batch-route confusion.
-- **CVE-2026-65640:** Imagick/Ghostscript PostScript upload-RCE eligibility. The tool evaluates version evidence and public prerequisites but does not upload a file.
-- **CVE-2026-87902:** WordPress page-template path traversal/LFI with conditional RCE eligibility. The tool performs passive branch-version comparison only.
-
-####### WordPress plugin CVEs
-- **CVE-2026-1492:** WPEverest User Registration privilege-escalation exposure through version 5.1.2.
-- **CVE-2026-19949:** All-in-One WP Migration affected-version correlation. The tool does not perform a migration, restore operation, or second-order SQL-injection workflow.
-- **CVE-2026-23550:** Modular DS / Modular Connector unauthenticated privilege-escalation exposure through version 2.5.1; version 2.5.2 is treated as the first fixed release.
-- **CVE-2026-78006:** The Events Calendar affected-version correlation.
-- **CVE-2026-83627:** Hummingbird Performance affected-version correlation.
-- **CVE-2026-85097:** Bricksforge unauthenticated arbitrary-file-upload/RCE exposure through version 3.1.8.9. The tool does not retrieve a nonce, upload a file, submit a form, promote a temporary file, or attempt execution.
-- **CVE-2026-8809:** Advanced Custom Fields: Extended privilege escalation through version 0.9.2.5. The tool does not submit forms, manipulate roles, or create accounts.
-- **CVE-2026-114432:** Contact Form 7 unauthenticated arbitrary-file-upload exposure in versions 6.2 through 6.2.3; version 6.2.4 is treated as the first fixed release. The tool does not submit a form or upload a file.
-
-####### PHP October 2026 security catalog
-
-The October entries retain their original branch-specific fixed releases:
-
-```text
-PHP 8.2: 8.2.35
-PHP 8.3: 8.3.36
-PHP 8.4: 8.4.27
-PHP 8.5: 8.5.12
-```
-
-- **CVE-2026-109618:** PHP core out-of-memory corruption and potential RCE.
-- **CVE-2026-109619:** PHP stale request-owned global state and potential RCE involving session or fatal-error state and worker reuse.
-
-####### PHP November 2026 security catalog
-
-The common supported-branch security baseline is:
-
-```text
-PHP 8.2: 8.2.36 or later
-PHP 8.3: 8.3.37 or later
-PHP 8.4: 8.4.28 or later
-PHP 8.5: 8.5.13 or later
-```
-
-**Critical**
-- **CVE-2026-129289:** PHP-FPM request smuggling through reused FastCGI connections. Requires PHP-FPM and relevant FastCGI connection-reuse behavior.
-- **CVE-2026-115560:** Session serializer mismatch and unsafe deserialization. Requires session upload progress, incompatible serializers across shared session data, and potentially an application gadget chain.
-- **CVE-2026-126714:** Partial session-file overwrite race. Requires file-based sessions and relevant interrupted or concurrent writes.
-- **CVE-2026-129496:** Timezone-cache use-after-free involving diagnostics, warning paths, and reusable worker state.
-- **CVE-2026-129481:** Interrupted session-shutdown use-after-free requiring affected session cleanup and worker reuse.
-- **CVE-2026-129474:** PHP 8.5 magic-method backtrace use-after-free. The catalog limits the version check to PHP 8.5 and requires application and backtrace evidence.
-- **CVE-2026-129182:** PHP 8.5 fatal-error backtrace-state use-after-free. The catalog limits the version check to PHP 8.5.
-
-**High**
-- **CVE-2026-129291:** PHP-FPM epoll use-after-free.
-- **CVE-2026-127960:** Denial of service through folded HTTP response headers.
-- **CVE-2026-128064:** Mixed-case HTTPS or FTPS scheme downgrade in PHP stream handling.
-- **CVE-2026-128090:** PHAR OpenSSL signature algorithm downgrade.
-
-**Medium**
-- **CVE-2026-129538:** PHP-CGI `PATH_INFO` out-of-bounds access.
-- **CVE-2026-15353:** SOAP malformed array-dimension information disclosure.
-- **CVE-2026-129506:** SOAP/XML DTD entity-reference use-after-free.
-- **CVE-2026-129501:** PHP 8.4 DOM XML serialization double-free. The catalog limits the version check to PHP 8.4.
-- **CVE-2026-129292:** PHP-FPM status-page cross-site scripting.
-
-###### Console presentation
-
-The console uses color to separate operational failures from security conclusions:
-- Red `DOWN/UNREACHABLE` or failed HTTP status lines indicate request failures.
-- Yellow warnings indicate inconclusive status, affected-version evidence, exposed prerequisites, or authoritative validation requirements.
-- Magenta `[EXPOSURE]` headings identify reproduced security-relevant behavior that does not prove the associated historical CVE applies.
-- A blinking red `[VULNERABLE]` threat line is reserved for **Confirmed Vulnerable Behavior**. PowerShell 7 requests ANSI blinking; terminals that do not support blinking receive a magenta fallback.
-
-Detailed CVSS, KEV, EPSS probability, EPSS percentile, and threat-priority context is displayed for confirmed affected behavior. High CVSS, KEV status, or EPSS probability by itself does not cause the tool to declare an asset affected.
-
-###### Safety boundaries
-
-The validator does **not** perform authentication, account creation, SQL payload delivery, file uploads, file promotion, command execution, privilege escalation, WordPress updates, race-condition exploitation, FastCGI request smuggling, multipart session injection, serializer-mismatch exploitation, session-file corruption, memory-corruption triggering, SOAP/PHAR/DOM exploit delivery, CGI path manipulation, or direct-to-origin testing.
-
-The PHP checks use public runtime evidence and catalog correlation only. SAPI, extensions, session handlers, worker state, FastCGI reuse, status-page configuration, stream-wrapper usage, DTD handling, and vendor package backports require authoritative validation.
-
-###### Evidence classifications
-- **Confirmed Vulnerable Behavior:** The central safe behavior was reproduced with sufficient applicability evidence.
-- **Confirmed Exposed Prerequisite:** A material prerequisite was observed, but the complete exploit path was not reproduced.
-- **Affected Component Version:** Reliable WordPress, plugin, theme, or PHP version evidence falls inside an affected range while behavior or configuration prerequisites remain unverified.
-- **Affected PHP Version:** The exposed PHP version is below the first fixed release for its major/minor branch. This establishes upstream version eligibility only.
-- **Legacy PHP Branch - Backport or Migration Evidence Required:** The observed branch is outside the supported upstream branches represented in the catalog.
-- **Observed Exposure:** Public behavior or metadata warrants review but does not prove the associated CVE.
-- **Inconclusive:** Version, component presence, configuration, package status, or response behavior could not be established reliably.
-- **Not detected / not applicable:** The component, branch, or required condition was not observed. This does not prove permanent absence.
-
-###### Usage
-
-Create a text file containing one hostname or URL per line:
-
-```text
-example.com
-www.example.org
-https://wordpress.example.net/blog
-```
-
-Run the validator from the generic directory:
+#### Usage
 
 ```powershell
-Set-Location '.\generic'
-.\WP-CVE-Validator.ps1 `
-    -DomainListPath '.\wordpress-domains.txt'
+.\WP-CVE-Validator.ps1 -DomainListPath '.\wordpress-domains.txt'
 ```
 
-Force fresh KEV and EPSS feeds:
+**Highlights:** safe public behavioral checks, plugin/PHP prerequisite evidence, CVSS/KEV/EPSS, Cloudflare traversal, and shared provider attribution. Results are exported to CSV/JSON. Check current CVSS in the output; no fixed score is asserted here where the source is not verified.
 
-```powershell
-.\WP-CVE-Validator.ps1 `
-    -DomainListPath '.\wordpress-domains.txt' `
-    -ForceThreatFeedRefresh
-```
-
-Set `NVD_API_KEY` when an NVD API key is available. Do not place API keys in scripts or repositories.
-
-###### Output
-
-The validator produces:
-- A detailed timestamped CSV evidence report.
-- A matching JSON evidence report.
-- `WP-CVE-Validator-Coverage-v4.0.0.csv`, generated from the WordPress and PHP catalogs and describing validation mode, coverage, and limitations.
-- `WP-CVE-Validator-Threat-Manifest-YYYYMMDD-HHMMSS.json`, recording feed sources, hashes, record counts, CVE identifiers, and NVD usage.
-- Console summaries for raw targets and deduplicated canonical applications.
-- CVSS, CISA KEV, FIRST EPSS, WordPress Core, plugin, theme, PHP, Cloudflare, hosting, DNS, and request evidence.
-- Automatic CSV/JSON integrity and URL-ownership validation.
-
-###### Interpretation and limitations
-- Public scanner fingerprints, references, and version strings are evidence leads, not automatic proof of exploitability.
-- PHP version eligibility does not establish SAPI, extension, session, worker-state, FastCGI, SOAP, PHAR, DOM, CGI, or application prerequisites.
-- Linux distributions and hosting providers may backport security fixes without changing the exposed upstream PHP version. The installed package release and vendor advisory remain authoritative.
-- After patching PHP-FPM or another persistent PHP runtime, restart workers or redeploy the fixed container or image so that the effective process uses the corrected binary.
-- A successful Cloudflare-path response proves only that the tested public response traversed Cloudflare; it does not prove WAF enforcement, origin concealment, or prevention of direct-to-origin access.
-- Managed-hosting attribution does not replace authoritative package or runtime verification.
-- A clean point-in-time response cannot prove that a transient WordPress or PHP condition never exists.
-- Partial WordPress versions such as `7.1` remain patch-level inconclusive unless another source provides the complete version.
-- The tool does not replace authenticated configuration review, WP-CLI, server or container inventory, package-manager evidence, source-code review, logs, provider confirmation, or controlled nonproduction reproduction.
 #### SSH-CVE-Validator.ps1
 
-`SSH-CVE-Validator.ps1` is an evidence-first, read-only PowerShell tool for validating public SSH and OpenSSH exposure against a curated server-side CVE catalog. Version 1.2.4 combines direct SSH banner collection, Nmap protocol negotiation, IP-and-port endpoint deduplication, hosting attribution, and current NVD CVSS, CISA Known Exploited Vulnerabilities, and FIRST EPSS threat intelligence.
+**Common name:** OpenSSH / Terrapin / regreSSHion Validator
 
-The validator separates asset applicability from general threat severity. A version banner is treated as an evidence lead rather than proof of vulnerability. Confirmed protocol conditions, affected-version evidence, platform exclusions, missing server-side prerequisites, provider ownership, and point-in-time reachability are reported separately.
+**Repository path:** `generic/SSH-CVE-Validator.ps1`  
+**Version:** 1.3.1  
+**Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
-##### What the tool does
+Read-only SSH banner and optional Nmap algorithm/authentication assessment, with CVSS/KEV/EPSS enrichment and shared DNS/provider attribution. Cloudflare HTTP/WAF traversal is **not** tested over SSH.
 
-- Accepts an IONIX action-item CSV or a text file containing one hostname, IP address, or `host:port` target per line.
-- Reads nonstandard SSH ports from IONIX `Technical Details`, including TCP/2222.
-- Resolves each input to a public IP and deduplicates active testing by unique `IP:port` endpoint.
-- Reuses SSH, Nmap, authentication, algorithm, and CVE evidence for DNS aliases that resolve to an endpoint already assessed.
-- Retains hostname-level evidence and produces a second endpoint-level report containing primary names and aliases.
-- Collects the SSH protocol identification banner without authenticating.
-- Uses Nmap `ssh2-enum-algos` and `ssh-auth-methods` to collect advertised algorithms and authentication methods.
-- Detects Internet-reachable SSH password authentication and highlights it as an exposure requiring review.
-- Identifies OpenSSH versions and platform indicators such as Ubuntu, Debian, Alpine Linux, FreeBSD, or Windows when disclosed in the banner.
-- Attributes hosting provider and network owner using validated IP mappings, DNS, authoritative nameservers, and reverse DNS.
-- Downloads or reuses the current CISA KEV catalog and FIRST EPSS daily feed.
-- Retrieves NVD CVSS scores, severity, vectors, and scoring sources for cataloged CVEs.
-- Caches KEV, EPSS, and NVD evidence under `%LOCALAPPDATA%\SSH-CVE-Validator\ThreatCache` for 24 hours by default.
-- Exports hostname-level and endpoint-level CSV and JSON evidence, a coverage ledger, and a threat-intelligence manifest.
-- Displays CVSS, KEV, EPSS probability, EPSS percentile, and evidence-based priority only when an endpoint is confirmed affected.
+#### CVE coverage
 
-##### Console presentation
+- **CVE-2023-48795 (Terrapin):** SSH handshake prefix truncation / downgrade; CVSS 5.9.
+- **CVE-2024-6387 (regreSSHion):** OpenSSH `sshd` signal-handler race / potential RCE; CVSS 8.1.
+- **CVE-2025-26466:** OpenSSH host-key verification bypass under relevant client configuration; CVSS: see current NVD evidence.
+- **CVE-2026-123158:** OpenSSH password-authentication bypass prerequisites on affected musl/PAM configurations; CVSS: see current NVD evidence.
+- **CVE-2026-60000:** OpenSSH GSSAPI-related affected-version/configuration assessment; CVSS: see current NVD evidence.
 
-- **Green:** Reachable service, known hosting attribution, fixed or unaffected version, platform not affected, Terrapin strict-key-exchange mitigation present, or prerequisite not observed.
-- **Yellow:** Password authentication, affected-version evidence, missing prerequisites, unknown vendor patch status, provider follow-up, or inconclusive results.
-- **Red:** TCP failure, timeout, or unreachable SSH endpoint.
-- **Magenta `[EXPOSURE]`:** Reproduced security-relevant behavior such as Internet-reachable password authentication or confirmed Terrapin protocol prerequisites.
-
-A confirmed endpoint/CVE pair receives a current threat summary:
-
-```text
-[THREAT] CVE-2023-48795 | CVSS 5.9 MEDIUM |
-CISA KEV: NO | EPSS: <current probability>% |
-Percentile: <current percentile>%
-[!] Priority: CONFIRMED AFFECTED + HIGH EPSS - REMEDIATE
-```
-
-High CVSS, KEV status, or EPSS probability alone does not cause the tool to declare an endpoint affected.
-
-##### Vulnerability coverage
-
-Version 1.2.4 checks five SSH or OpenSSH CVEs:
-
-- **CVE-2023-48795, Terrapin:** Evaluates advertised SSH algorithms for strict key exchange, ChaCha20-Poly1305, CBC ciphers, and Encrypt-then-MAC combinations without packet manipulation or exploitation.
-- **CVE-2024-6387, regreSSHion:** Identifies OpenSSH versions in the upstream regression range while preserving platform, `LoginGraceTime`, and vendor-backport limitations.
-- **CVE-2025-26466:** Identifies affected upstream OpenSSH versions while preserving vendor patch and `PerSourcePenalties` limitations.
-- **CVE-2026-123158:** Requires evidence of Linux with musl libc, PAM disabled, password authentication enabled, relevant local-account state, and unpatched package status. Disclosed Ubuntu and other non-musl platforms are not applicable.
-- **CVE-2026-60000:** Correlates affected versions with observed GSSAPI authentication support while retaining vendor-package and effective-configuration limitations.
-
-##### Endpoint deduplication
-
-The cache key is the resolved public IP plus TCP port. `192.0.2.10:22` and `192.0.2.10:2222` are distinct endpoints, while multiple DNS names resolving to `192.0.2.10:22` are actively assessed once. Aliases remain in hostname-level output and are consolidated in the endpoint-level `Aliases` field.
-
-##### Safety boundaries
-
-The validator does **not** authenticate, submit credentials, brute-force accounts, attempt the CVE-2026-123158 long-password bypass, manipulate SSH packets, execute commands, upload files, or change SSH, PAM, firewall, account, key, or package configuration.
-
-Nmap uses a deliberately nonexistent probe account to request server-advertised authentication methods. When a server returns no methods for that account, the result remains `Unknown` rather than being treated as password authentication disabled.
-
-##### Input and usage
-
-Run against an IONIX action-item CSV:
+#### Usage
 
 ```powershell
-Set-Location '.\generic'
-
-.\SSH-CVE-Validator.ps1 `
-    -InputPath '.\IONIX-Open-Action-Items.csv'
+.\SSH-CVE-Validator.ps1 -InputPath '.\ssh-targets.txt'
 ```
 
-Minimal CSV:
-
-```csv
-Asset Name,Technical Details
-ssh.example.com,"{'port': 22}"
-192.0.2.10,"{'port': 2222}"
-```
-
-Plain-text input is also supported:
-
-```text
-ssh.example.com
-192.0.2.10:2222
-[2001:db8::10]:22
-```
-
-Use `-SkipNmap` only when banner and reachability evidence are sufficient. Skipping Nmap prevents fresh authentication-method and SSH-algorithm validation, including deterministic Terrapin assessment.
-
-##### Threat intelligence and caching
-
-The validator downloads or reuses the CISA KEV JSON catalog and FIRST EPSS daily CSV, retrieves NVD CVE and CVSS evidence, caches threat intelligence for 24 hours, and records feed paths, source URLs, hashes, record counts, timestamps, and NVD usage. Use `-ForceThreatFeedRefresh` for fresh KEV and EPSS data. Set `NVD_API_KEY` when available; do not place API keys in scripts or repositories.
-
-##### Output
-
-Each run produces:
-
-- `SSH-CVE-Validator-Results-YYYYMMDD-HHMMSS.csv` and matching hostname-level JSON.
-- `SSH-CVE-Validator-Endpoints-YYYYMMDD-HHMMSS.csv` and matching endpoint-level JSON.
-- `SSH-CVE-Validator-Coverage-v1.2.4.csv`.
-- `SSH-CVE-Validator-Threat-Manifest-YYYYMMDD-HHMMSS.json`.
-
-The hostname output preserves source names and IONIX identifiers. The endpoint output reports one row per unique IP:port endpoint with aliases.
-
-##### Interpretation and limitations
-
-- A banner confirms the advertised version string, not the effective vendor patch level.
-- Linux distributions and hosting providers may backport fixes without changing the banner.
-- Terrapin protocol applicability can be established from negotiated algorithms without reproducing packet manipulation or impact.
-- CVE-2026-123158 requires server-side libc, PAM, package, and account evidence that cannot be established from a public banner alone.
-- Password authentication is a security-relevant exposure, not proof of compromise or of a specific CVE.
-- Unreachable is point-in-time evidence and does not prove permanent absence.
-- Hosting attribution helps identify likely remediation ownership, while account-level users, keys, shell access, and provider escalation may remain with the customer.
-- The tool does not replace authenticated configuration review, package inventory, server logs, provider confirmation, or controlled nonproduction exploitation.
+**Highlights:** endpoint deduplication, Nmap SSH algorithms and authentication-method checks, KEV/EPSS, and shared provider attribution. Banner/version matches are not proof of an unpatched server.
 
 #### NGINX-CVE-Validator-v2.1.0.ps1
 
+**Common name:** NGINX / OpenResty HTTP/2 and HTTP/3 CVE Validator
+
 **Repository path:** `generic/NGINX-CVE-Validator-v2.1.0.ps1`  
-**Required module:** `generic/AssetAttributionEngine-v2.1.0.psm1`  
-**Current version:** 2.1.0
+**Version:** 2.1.0  
+**Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
-`NGINX-CVE-Validator-v2.1.0.ps1` is an evidence-first, read-only PowerShell tool for assessing public NGINX and OpenResty exposure against a curated four-CVE catalog. It accepts a generic asset CSV or plain-text target list, normalizes and deduplicates inputs, consolidates equivalent aliases into endpoint stacks, and keeps affected-version evidence separate from confirmed exploitability.
+Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-path checks, shared provider/management attribution, and CSV/JSON evidence.
 
-The tool is designed for external-attack-surface inventories where many DNS names may represent the same infrastructure. It performs active protocol and CVE assessment once per equivalent endpoint stack while preserving per-asset evidence and alias relationships in CSV and JSON.
+#### CVE coverage
 
-##### What the tool does
+- **CVE-2026-123007:** NGINX HTTP/2 affected-version and protocol prerequisite assessment; CVSS: see current NVD evidence.
+- **CVE-2026-123633:** NGINX HTTP/2 upstream-proxy/connection-resource prerequisite assessment; CVSS: see current NVD evidence.
+- **CVE-2026-121810:** NGINX HTTP/3/QUIC affected-version and protocol prerequisite assessment; CVSS: see current NVD evidence.
+- **CVE-2026-123634:** NGINX proxy resolver / mirror / SSI subrequest configuration prerequisite assessment; CVSS: see current NVD evidence.
 
-- Imports hostnames, IP addresses, and URLs from a generic CSV or text file.
-- Detects likely target columns without requiring a vendor-specific CSV schema.
-- Resolves IPv4 and IPv6 addresses with `Resolve-DnsName` and a `System.Net.Dns` fallback.
-- Groups equivalent aliases by resolved address, scheme, port, initial-hop web-server product and version, and Cloudflare traversal state.
-- Inspects only the initial HTTP response. Cross-host redirects are recorded but are not followed for technology, ownership, Cloudflare, or CVE attribution.
-- Detects publicly observable NGINX and OpenResty product and version evidence from initial-response headers and response bodies.
-- Recognizes Apache, LiteSpeed, OpenLiteSpeed, Microsoft IIS, Caddy, Pantheon, and cPanel so that NGINX-specific checks can be classified as not applicable.
-- Evaluates HTTP/1.1, HTTP/2, and HTTP/3 or QUIC evidence without sending exploit traffic.
-- Evaluates Cloudflare response-path indicators separately from DNS, ownership, and patch responsibility.
-- Uses `AssetAttributionEngine-v2.1.0.psm1` for provider, managed-platform, DNS, reverse-DNS, and Azure response-signal attribution.
-- Evaluates Azure managed-platform indicators such as `ARRAffinity`, `ARRAffinitySameSite`, `azurewebsites.net`, `X-ARR-Log-Id`, `X-Site-Deployment-Id`, and `X-Ms-Routing-Name` without treating a generic Azure IP-range match as proof of customer ownership.
-- Downloads or reuses the current CISA Known Exploited Vulnerabilities catalog and FIRST EPSS daily feed.
-- Exports detailed per-asset CVE evidence, endpoint-level summaries, and a coverage ledger to CSV and JSON.
-
-##### Vulnerability coverage
-
-Version 2.1.0 evaluates four NGINX CVEs:
-
-- **CVE-2026-123007:** Correlates affected NGINX versions with public HTTP/2 evidence. The tool does not send malformed HTTP/2 traffic or attempt to reproduce memory corruption or denial of service.
-- **CVE-2026-123633:** Correlates affected versions with HTTP/2 evidence while preserving the need to validate upstream-proxy and connection-resource prerequisites.
-- **CVE-2026-121810:** Correlates affected versions with public HTTP/3 or QUIC evidence. A version match without HTTP/3 evidence remains a prerequisite-validation lead.
-- **CVE-2026-123634:** Correlates affected versions while preserving the need for on-host validation of variable-based proxy resolution, resolver behavior, mirror subrequests, or SSI subrequests.
-
-The configured common upstream fixed releases are NGINX stable `1.30.7` or later and NGINX mainline `1.31.9` or later. Linux distributions and product vendors may backport fixes while retaining an older-looking upstream version, so the installed package revision and vendor advisory remain authoritative for final patch validation.
-
-##### Evidence and triage model
-
-- **Priority 1 Validation:** NGINX affected-version evidence is exposed, Cloudflare traversal is not confirmed, and provider-managed responsibility is not established.
-- **Priority 2 Validation:** The NGINX version is hidden, but established organization ownership or relevant HTTP/2 or HTTP/3 evidence warrants direct validation.
-- **Discovery Lead:** NGINX is detected, but its version, ownership, and affected-version applicability are not established. Discovery leads remain in evidence exports but are excluded from the direct patch queue.
-- **Ownership Review:** An external IP-only target redirects outside the input scope while management remains unknown. Ownership-review entries are excluded from the direct internal patch queue.
-- **Provider managed or managed-likely:** Managed hosting or strong platform evidence is present. Detailed CVE evidence remains available, but internal patch responsibility is not assumed.
-- **Not Applicable - Different Web Server Observed:** The assessed initial response disclosed another web-server product and did not indicate NGINX or OpenResty.
-- **Inconclusive:** Reachability, product, version, configuration, protocol, or ownership evidence was insufficient.
-
-Priority classifications are validation queues, not vulnerability-severity declarations. Affected-version evidence does not prove exploitability, and a negative or not-detected result does not prove permanent absence.
-
-##### Cloudflare interpretation
-
-The validator checks initial-response indicators including `Server: cloudflare`, `CF-Ray`, `CF-Cache-Status`, `CF-Mitigated`, `__cf_bm`, `cf_clearance`, and `__cflb`.
-
-When none is observed, the result is **Cloudflare traversal not confirmed on the tested initial response**. This does not prove that Cloudflare DNS, another Cloudflare service, WAF policy, origin concealment, or direct-to-origin prevention is absent.
-
-##### Safety boundaries
-
-The validator does **not** authenticate, submit credentials, brute-force accounts, upload files, execute commands, send malformed HTTP/2 or HTTP/3 traffic, reproduce memory corruption, trigger request smuggling, test direct-to-origin access, modify DNS, patch NGINX, restart services, or change infrastructure. It performs unauthenticated initial-hop HTTP requests, protocol negotiation, DNS and provider attribution, and version or prerequisite correlation only.
-
-##### Prerequisites
-
-- Windows PowerShell 5.1 or PowerShell 7.
-- `curl.exe` with HTTP/2 support for protocol validation.
-- `AssetAttributionEngine-v2.1.0.psm1` in the same directory as the validator.
-- Network access to the target endpoints and the public threat-intelligence or attribution sources used by the script.
-
-Review the complete comment-based help before execution:
+#### Usage
 
 ```powershell
-Get-Help .\NGINX-CVE-Validator-v2.1.0.ps1 -Full
+.\NGINX-CVE-Validator-v2.1.0.ps1 -InputPath '.\nginx-targets.txt' -IncludeHttpFallback -ShowAliases
 ```
 
-##### Usage
+**Highlights:** HTTP protocol evidence, alias deduplication, Cloudflare traversal and shared hosting/management attribution. Public fingerprints cannot prove patch status or exploitability.
 
-Run from the generic directory against a CSV export:
+#### AssetAttributionEngine.psm1
 
-```powershell
-Set-Location '.\generic'
+**Common name:** Shared Infrastructure Attribution Engine
 
-.\NGINX-CVE-Validator-v2.1.0.ps1 `
-    -InputPath '.\external-assets.csv' `
-    -IncludeHttpFallback
-```
+**Repository path:** `generic/AssetAttributionEngine.psm1`  
+**Internal version:** 2.3.0 (stable, unversioned filename)
 
-Supply an explicit HTTP/2-capable curl executable when required:
+**Required companion module for all four validators:**
+- `IIS-CVE-Validator.ps1`
+- `NGINX-CVE-Validator-v2.1.0.ps1`
+- `SSH-CVE-Validator.ps1`
+- `WP-CVE-Validator.ps1`
 
-```powershell
-.\NGINX-CVE-Validator-v2.1.0.ps1 `
-    -InputPath '.\external-assets.csv' `
-    -CurlPath 'C:\Tools\curl\curl.exe' `
-    -IncludeHttpFallback
-```
+Provides shared DNS/CNAME, authoritative nameserver, reverse-DNS, provider-IP-range, HTTP-response, Cloudflare-path, Azure-platform and managed-hosting attribution. Separates **network provider**, **management ownership**, **patch responsibility**, and **Cloudflare traversal**; none is inferred from a DNS or cloud IP match alone.
 
-Print complete alias inventories and detailed provider-managed CVE output for troubleshooting:
-
-```powershell
-.\NGINX-CVE-Validator-v2.1.0.ps1 `
-    -InputPath '.\external-assets.csv' `
-    -IncludeHttpFallback `
-    -ShowAliases `
-    -ShowProviderCveDetails
-```
-
-Force fresh provider-attribution datasets when required:
-
-```powershell
-.\NGINX-CVE-Validator-v2.1.0.ps1 `
-    -InputPath '.\external-assets.csv' `
-    -ForceAttributionRefresh
-```
-
-##### Output
-
-Each run produces:
-
-- `NGINX-CVE-Validator-Results-YYYYMMDD-HHMMSS.csv` and matching JSON with one row per input asset and CVE.
-- `NGINX-CVE-Validator-Endpoints-YYYYMMDD-HHMMSS.csv` and matching JSON with one row per consolidated endpoint stack.
-- `NGINX-CVE-Validator-Coverage-v2.1.0.csv` describing the configured CVE coverage and validation limitations.
-- Console summaries separating Priority 1, Priority 2, discovery-lead, ownership-review, provider-managed, and unreachable endpoint stacks.
-
-Key structured fields include endpoint and alias identifiers, DNS resolution evidence, NGINX product and version evidence, negotiated protocol evidence, Cloudflare indicators, hosting and management attribution, Azure platform signals, redirect evidence, CISA KEV and FIRST EPSS context, and explicit `DiscoveryLead`, `OwnershipReviewRequired`, and `DirectInternalPatchQueueEligible` values.
-
-##### Interpretation and limitations
-
-- A public NGINX banner confirms only the advertised product and version string. It does not prove the effective installed package or vendor backport status.
-- Multiple hostnames may represent one endpoint stack; aliases should not automatically become separate remediation targets.
-- Successful HTTP/2 or HTTP/3 negotiation establishes public protocol support, not the complete vulnerable configuration or exploit path.
-- Generic Azure service-tag attribution establishes Microsoft network space, not tenant ownership, resource type, management responsibility, or patch responsibility.
-- Strong Azure managed-platform indicators support a managed-likely disposition but do not distinguish a built-in platform component from a custom container or customer-managed backend.
-- Managed-hosting attribution helps identify likely remediation ownership but does not prove that the provider has deployed a fixed package.
-- Unreachable is point-in-time evidence and does not prove that a service is permanently unavailable.
-- The validator does not replace authenticated package inventory, operating-system advisories, configuration review, server logs, provider confirmation, container-image inspection, or controlled nonproduction reproduction.
-
-#### AssetAttributionEngine-v2.1.0.psm1
-
-**Repository path:** `generic/AssetAttributionEngine-v2.1.0.psm1`  
-**Current version:** 2.1.0
-
-Required companion module for `NGINX-CVE-Validator-v2.1.0.ps1`. The module performs read-only, evidence-based provider and management attribution using input metadata, DNS and CNAME chains, authoritative nameservers, reverse DNS, official cloud-provider IP ranges, HTTP response headers, redirect destinations, response-body fingerprints, and Azure managed-platform signals.
-
-The module distinguishes generic cloud-network attribution from managed-platform evidence. A Microsoft Azure service-tag match identifies Azure network space only and does not automatically establish organizational ownership or customer patch responsibility. Managed-hosting and managed-likely classifications remain evidence leads for ownership validation rather than proof of security or patch status.
+Keep this module alongside all four validators. Future module improvements retain the filename `AssetAttributionEngine.psm1` while incrementing the internal version.
 
 #### IIS-CVE-Validator.ps1
 
+**Common name:** IIS / HTTP.sys / NemesIIS Validator
+
 **Repository path:** `generic/IIS-CVE-Validator.ps1`  
-**Companion module:** `generic/AssetAttributionEngine-v2.1.0.psm1`
+**Version:** 1.9.0  
+**Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
-Read-only, evidence-oriented assessment of externally reachable Microsoft IIS / HTTP.sys endpoints and relevant CVE exposure. The validator accepts a target list, consolidates resolved endpoints and aliases, checks publicly observable HTTP and protocol behavior, and records evidence and limitations rather than treating an IIS banner or CVE match as proof of exploitability.
+Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET checks, CVSS/KEV/EPSS intelligence, Cloudflare public-path verification, and shared infrastructure attribution.
 
-The companion attribution module helps distinguish public-path hosting and Cloudflare traversal from actual management or patch ownership. Remote observations cannot establish the installed Windows/HTTP.sys patch level on their own; important findings require authoritative server-side validation.
+#### CVE coverage
 
-##### Usage
+- **CVE-2026-145705:** HTTP.sys / IIS protocol vulnerability assessment; CVSS 7.5.
+- **CVE-2026-142748 (NemesIIS):** Classic ASP.NET/IIS vulnerability and prerequisite assessment; CVSS 9.8.
+- **CVE-2026-105519:** IIS application access-restriction bypass, addressed by December 2026 Windows out-of-band updates; CVSS 8.1.
 
-Run from the `generic` directory with a text file containing the target hosts or IP addresses:
+#### Usage
 
 ```powershell
-.\IIS-CVE-Validator.ps1 -InputPath '.\iis-targets.txt' -IncludeHttpFallback -ShowAliases
+.\IIS-CVE-Validator.ps1 -InputPath '.\iis-targets.txt' -IncludeHttpFallback -ShowAliases -ForceAttributionRefresh
 ```
 
-##### Interpretation and limitations
-- Public product and protocol evidence is a validation lead, not confirmation that a specific CVE is exploitable.
-- Cloudflare traversal, hosting attribution, affected-version evidence, and server ownership are separate conclusions.
-- An inconclusive or not-detected result does not establish that a vulnerability is absent.
-- Review `Get-Help .\IIS-CVE-Validator.ps1 -Full` for the installed script's exact options and coverage before use.
+**Highlights:** endpoint/alias deduplication, safe ASP.NET probes, Windows build/KB correlation when host evidence is supplied, KEV/EPSS, Cloudflare-path checks and shared attribution. Remote IIS detection does not establish a vulnerable build or confirmed bypass.
 
