@@ -1,5 +1,0 @@
-{
-  "sourceRef": "70-double-encoded-html.json",
-  "sourceType": "Excel",
-  "content": "&amp;lt;img src=x onerror=alert(location.origin)&amp;gt;"
-}

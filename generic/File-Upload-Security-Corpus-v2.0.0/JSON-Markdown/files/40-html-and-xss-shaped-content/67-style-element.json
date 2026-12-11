@@ -1,5 +1,0 @@
-{
-  "sourceRef": "67-style-element.json",
-  "sourceType": "Excel",
-  "content": "<style>body{background:url(https://example.invalid/corpus)}</style>"
-}

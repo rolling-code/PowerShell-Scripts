@@ -1,5 +1,0 @@
-{
-  "sourceRef": "48-mailto-with-subject.json",
-  "sourceType": "Excel",
-  "content": "[mail](mailto:security@example.invalid?subject=CORPUS_CANARY)"
-}

@@ -1,5 +1,0 @@
-{
-  "sourceRef": "51-mailto-header-injection-shaped.json",
-  "sourceType": "Excel",
-  "content": "[mail](mailto:security@example.invalid?subject=test%0d%0aBcc:hidden@example.invalid)"
-}

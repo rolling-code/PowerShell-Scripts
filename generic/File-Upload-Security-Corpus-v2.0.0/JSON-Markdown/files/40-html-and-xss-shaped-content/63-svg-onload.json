@@ -1,5 +1,0 @@
-{
-  "sourceRef": "63-svg-onload.json",
-  "sourceType": "Excel",
-  "content": "<svg onload=alert(location.origin)></svg>"
-}

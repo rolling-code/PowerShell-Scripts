@@ -1,5 +1,0 @@
-{
-  "sourceRef": "40-link-javascript-scheme.json",
-  "sourceType": "Excel",
-  "content": "[link](javascript:alert(location.origin))"
-}

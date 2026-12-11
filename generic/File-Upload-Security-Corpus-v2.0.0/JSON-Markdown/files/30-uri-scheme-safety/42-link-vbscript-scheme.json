@@ -1,5 +1,0 @@
-{
-  "sourceRef": "42-link-vbscript-scheme.json",
-  "sourceType": "Excel",
-  "content": "[link](vbscript:msgbox(1))"
-}

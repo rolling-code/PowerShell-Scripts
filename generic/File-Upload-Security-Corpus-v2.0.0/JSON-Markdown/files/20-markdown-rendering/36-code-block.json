@@ -1,5 +1,0 @@
-{
-  "sourceRef": "36-code-block.json",
-  "sourceType": "Excel",
-  "content": "```html\n<img src=x onerror=alert(1)>\n```"
-}
