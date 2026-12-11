@@ -76,10 +76,4 @@ The schema `Id,Label,Category,Order` is intentionally generic. For a new project
 - **Accept only as inert data:** formula-, HTML-, SQL-, and path-shaped text may be stored, but must not execute in downstream browser views, logs, or CSV/XLSX exports.
 - **Inconclusive:** authentication, missing required multipart fields, or unrelated backend failures prevent CSV validation.
 
-## Possible results
 
-- **Accept:** well-formed positive controls with the documented `Id,Label,Category,Order` schema, subject to application-specific business rules.
-- **Reject:** empty files, missing required headers, invalid row widths/quoting, and values violating required types or limits. Return controlled row-level errors where applicable.
-- **Policy-dependent:** alternate encodings, header ordering/case, blank rows, very long fields, and duplicate IDs. Match the actual import contract rather than rejecting valid CSV solely because it is unfamiliar.
-- **Accept only as inert data:** formula-, HTML-, SQL-, and path-shaped text may be stored, but must not execute in downstream browser views, logs, or CSV/XLSX exports.
-- **Inconclusive:** authentication, missing required multipart fields, or unrelated backend failures prevent CSV validation.
