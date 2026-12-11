@@ -1,0 +1,5 @@
+{
+  "sourceRef": "61-script-element.json",
+  "sourceType": "Excel",
+  "content": "<script>alert(location.origin)</script>"
+}

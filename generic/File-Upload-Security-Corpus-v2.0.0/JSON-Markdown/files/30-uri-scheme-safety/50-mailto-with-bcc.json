@@ -1,0 +1,5 @@
+{
+  "sourceRef": "50-mailto-with-bcc.json",
+  "sourceType": "Excel",
+  "content": "[mail](mailto:security@example.invalid?bcc=hidden@example.invalid)"
+}

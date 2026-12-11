@@ -1,0 +1,5 @@
+{
+  "sourceRef": "39-escaped-markdown.json",
+  "sourceType": "Excel",
+  "content": "\\# not a heading and \\*not emphasis\\*"
+}

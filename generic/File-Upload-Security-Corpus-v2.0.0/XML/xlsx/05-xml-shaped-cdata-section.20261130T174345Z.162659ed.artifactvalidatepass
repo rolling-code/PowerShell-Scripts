@@ -1,0 +1,24 @@
+{
+  "tool": "artifact-validator",
+  "schemaVersion": "2.0",
+  "validatorVersion": "3.2.13",
+  "result": "valid",
+  "exitCode": 0,
+  "input": {
+    "path": "/mnt/data/Mario-File-Upload-Security-Corpus-v1.0.0/XML/xlsx/05-xml-shaped-cdata-section.xlsx",
+    "sha256": "6d3501a5e438bfa2750b28e107c1c42b0df4e92475592b29652268e7a1f8fd21",
+    "sizeBytes": 5213,
+    "kind": "xlsx"
+  },
+  "output": null,
+  "backup": null,
+  "repair": null,
+  "packageError": null,
+  "summary": {
+    "errorCount": 0,
+    "warningCount": 0,
+    "repairableCount": 0,
+    "issueCount": 0
+  },
+  "issues": []
+}

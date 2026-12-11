@@ -1,0 +1,5 @@
+{
+  "sourceRef": "68-mathml-shaped.json",
+  "sourceType": "Excel",
+  "content": "<math><mtext><img src=x onerror=alert(location.origin)></mtext></math>"
+}

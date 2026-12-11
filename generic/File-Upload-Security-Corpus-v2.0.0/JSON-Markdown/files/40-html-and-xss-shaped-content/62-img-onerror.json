@@ -1,0 +1,5 @@
+{
+  "sourceRef": "62-img-onerror.json",
+  "sourceType": "Excel",
+  "content": "<img src=x onerror=alert(location.origin)>"
+}

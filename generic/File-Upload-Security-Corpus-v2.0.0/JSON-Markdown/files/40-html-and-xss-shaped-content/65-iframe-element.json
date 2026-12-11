@@ -1,0 +1,5 @@
+{
+  "sourceRef": "65-iframe-element.json",
+  "sourceType": "Excel",
+  "content": "<iframe src=\"https://example.invalid/corpus\"></iframe>"
+}

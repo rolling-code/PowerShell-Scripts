@@ -1,0 +1,24 @@
+{
+  "tool": "artifact-validator",
+  "schemaVersion": "2.0",
+  "validatorVersion": "3.2.13",
+  "result": "valid",
+  "exitCode": 0,
+  "input": {
+    "path": "/mnt/data/Mario-File-Upload-Security-Corpus-v1.0.0/XML/xlsx/06-xml-shaped-svg-xml-shaped-content.xlsx",
+    "sha256": "39687cd9a163b11b88d48fad39ba726f0c6476928349ab62b4d676547800d1c1",
+    "sizeBytes": 5215,
+    "kind": "xlsx"
+  },
+  "output": null,
+  "backup": null,
+  "repair": null,
+  "packageError": null,
+  "summary": {
+    "errorCount": 0,
+    "warningCount": 0,
+    "repairableCount": 0,
+    "issueCount": 0
+  },
+  "issues": []
+}

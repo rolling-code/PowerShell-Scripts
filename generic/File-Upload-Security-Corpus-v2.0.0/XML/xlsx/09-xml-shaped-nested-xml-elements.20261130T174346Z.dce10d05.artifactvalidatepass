@@ -1,0 +1,24 @@
+{
+  "tool": "artifact-validator",
+  "schemaVersion": "2.0",
+  "validatorVersion": "3.2.13",
+  "result": "valid",
+  "exitCode": 0,
+  "input": {
+    "path": "/mnt/data/Mario-File-Upload-Security-Corpus-v1.0.0/XML/xlsx/09-xml-shaped-nested-xml-elements.xlsx",
+    "sha256": "842d410401c8d68d17c54bb3b4e4132e1a76a772190095c73e21d548695603fa",
+    "sizeBytes": 5218,
+    "kind": "xlsx"
+  },
+  "output": null,
+  "backup": null,
+  "repair": null,
+  "packageError": null,
+  "summary": {
+    "errorCount": 0,
+    "warningCount": 0,
+    "repairableCount": 0,
+    "issueCount": 0
+  },
+  "issues": []
+}

@@ -1,0 +1,5 @@
+{
+  "sourceRef": "83-image-nonresolving-host.json",
+  "sourceType": "Excel",
+  "content": "![nonresolving](https://nonexistent.example.invalid/corpus.png)"
+}

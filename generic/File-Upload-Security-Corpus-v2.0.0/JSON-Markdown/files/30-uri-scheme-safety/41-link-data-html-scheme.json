@@ -1,0 +1,5 @@
+{
+  "sourceRef": "41-link-data-html-scheme.json",
+  "sourceType": "Excel",
+  "content": "[link](data:text/html,<script>alert(location.origin)</script>)"
+}

@@ -1,0 +1,5 @@
+{
+  "sourceRef": "64-details-ontoggle.json",
+  "sourceType": "Excel",
+  "content": "<details open ontoggle=alert(location.origin)>x</details>"
+}
