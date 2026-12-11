@@ -52,9 +52,4 @@ The corpus contains inert markers only. It does not contain executable JavaScrip
 - **Investigate:** upload succeeds, a preview renders HTML/SVG instead of rejecting the file, active content executes, or the previewer returns a parser stack trace. Upload acceptance alone does not prove exploitation.
 - **Positive control:** use `PDF/upload-validation/01-valid-one-page.pdf` to establish that the endpoint can accept a genuine PDF.
 
-## Possible results
 
-- **Expected rejection: all 16 files.** None is a structurally valid PDF, despite the `.pdf` filename. A strict PDF-only server should reject them before storage or preview.
-- **Acceptable controlled behavior:** HTTP `400`, `415`, or `422`, with no stored artifact or browser interpretation. A dedicated normalizer may have a different documented policy, but must never serve disguised HTML/SVG as trusted PDF content.
-- **Investigate:** upload succeeds, a preview renders HTML/SVG instead of rejecting the file, active content executes, or the previewer returns a parser stack trace. Upload acceptance alone does not prove exploitation.
-- **Positive control:** use `PDF/upload-validation/01-valid-one-page.pdf` to establish that the endpoint can accept a genuine PDF.
