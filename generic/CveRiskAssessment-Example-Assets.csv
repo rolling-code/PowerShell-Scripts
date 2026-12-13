@@ -1,0 +1,12 @@
+CVE,Asset,AssetExposure
+CVE-2026-142748,IIS-PUBLIC-01,Internet
+CVE-2026-142748,IIS-INTERNAL-01,VPNRestricted
+# AssetExposure allowed values (relative score contribution):,,
+# Internet,,6
+# VPNRestricted,,3
+# Internal,,2
+# Isolated,,0
+# Unknown,,0
+# Notes: Asset is a label only; AssetExposure determines exposure points.,,
+# Exposure is operator asserted; no reachability or vulnerability is automatically verified.,,
+# Missing applicability evidence remains Unknown/Inconclusive.,,
