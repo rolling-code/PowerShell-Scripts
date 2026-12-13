@@ -1685,99 +1685,116 @@ pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-S
 ```
 
 ### `Invoke-CveRiskAssessment.ps1`
-  
-Performs a read-only, evidence-driven CVE assessment from a plain-text list of CVE identifiers. The script automatically downloads or reuses the current CISA Known Exploited Vulnerabilities catalog and FIRST EPSS daily feed, retrieves NVD CVSS and description evidence, and exports structured CSV, JSON, Excel, and feed-manifest artifacts.
 
-The script deliberately separates:
-- **CVSS** technical severity
-- **EPSS** predicted exploitation probability and percentile
-- **CISA KEV** confirmed known exploitation
-- **Asset applicability** based on operator-supplied evidence
-- **Contextual priority** based on applicability, exposure, business criticality, and compensating controls
+**Repository path:** `generic/Invoke-CveRiskAssessment.ps1`  
+**Current version:** 2.6.0  
+**Requires:** PowerShell 7.2 or later and the ImportExcel module.
 
-Missing asset context remains **Unknown**. The tool does not infer that a CVE affects an asset merely because the CVE appears in KEV, has a high EPSS score, or has a high CVSS score.
+Performs read-only, bulk CVE intelligence enrichment and asset-specific contextual risk scoring. The preferred workflow uses **one CSV input file** with CVE identifiers, asset names, and exposure classifications. The script retrieves CISA Known Exploited Vulnerabilities (KEV), FIRST EPSS scores, and NVD CVSS/description evidence, then exports CSV, JSON, Excel, and feed-manifest artifacts.
 
-#### Input
+The tool separates:
+- **CVSS:** technical severity, not an asset-specific risk score.
+- **EPSS:** predicted exploitation probability and percentile, not proof of exploitation against an asset.
+- **CISA KEV:** known exploitation in the wild, not proof that a particular asset is affected.
+- **AssetExposure:** operator-supplied network exposure used in the contextual score.
+- **Applicability:** evidence of affected component, version, reachability, and prerequisites, when optionally supplied.
+- **ContextualRiskScore and ContextualPriority:** explainable relative prioritization, not calibrated probabilities.
 
-Create a text file containing one CVE identifier per line. Blank lines and lines beginning with `#` are ignored. Duplicate identifiers are removed automatically.
+#### Input: one CSV file (recommended)
 
-```text
-CVE-2021-44228
-CVE-2023-34362
-CVE-2024-3400
-```
+Use the companion file [`generic/CveRiskAssessment-Example-Assets.csv`](generic/CveRiskAssessment-Example-Assets.csv). Only these three columns are required:
 
-Run from the generic directory:
+| CVE | Asset | AssetExposure |
+|---|---|---|
+| CVE-2026-142748 | IIS-PUBLIC-01 | Internet |
+| CVE-2026-142748 | IIS-INTERNAL-01 | VPNRestricted |
+
+- `CVE`: identifier to enrich; repeated CVEs are fetched once but each valid asset row is assessed separately.
+- `Asset`: an operator-defined identifier or label. The name **does not** determine the exposure or scoring.
+- `AssetExposure`: one of the enumerated values below; **this** column controls the exposure contribution.
+- Rows beginning with `#` in the `CVE` column are explanatory comments and are ignored. The example CSV includes an exposure-value legend using these rows.
+- Additional columns such as `AffectedVersion`, `Reachability`, `ExploitPrerequisites`, `ComponentPresence`, `CompensatingControls`, `BusinessCriticality`, `Evidence`, and `EvidenceSource` are optional. Missing evidence remains `Unknown`; the tool does not fabricate applicability.
+
+**Allowed `AssetExposure` values (hardcoded in v2.6.0):**
+
+| Value | Relative score contribution | Meaning |
+|---|---:|---|
+| `Internet` | +6 | Operator identifies a public Internet path. |
+| `VPNRestricted` | +3 | Operator identifies a VPN-restricted path. |
+| `Internal` | +2 | Operator identifies internal-network exposure. |
+| `Isolated` | +0 | Operator identifies an isolated or segmented environment. |
+| `Unknown` | +0 | Exposure has not been established; **not evidence of safety**. |
+
+The `#` help rows in the CSV are **documentation only**. Changing `# VPNRestricted` from `+3` to `+2` does not change the script's hardcoded scoring weights. VPN/SSO labels do not prove that a vulnerable pre-authentication path is blocked.
+
+#### Usage
+
+Run from the repository's `generic` directory:
 
 ```powershell
 Set-Location '.\generic'
 
 .\Invoke-CveRiskAssessment.ps1 `
-    -CveListPath '.\cves.txt'
+    -ContextCsvPath '.\CveRiskAssessment-Example-Assets.csv' `
+    -OutputDirectory '.\NemesIIS-Comparison' `
+    -ForceFeedRefresh
 ```
 
-#### Optional asset context
+`-ForceFeedRefresh` forces fresh KEV and EPSS downloads instead of using cached copies. The output directory is operator-selected; reports are timestamped inside it.
 
-Asset context is optional. When `-ContextCsvPath` is omitted, the script performs threat-intelligence enrichment and creates `Asset-Context-Template.csv` in the output directory. The generated template can then be populated with evidence for:
-
-- Asset exposure
-- Affected-version confirmation
-- Reachability
-- Exploit prerequisites
-- Compensating controls
-- Component presence in the deployed artifact
-- Business criticality
-- Evidence and evidence source
-
-Run a context-aware assessment:
+**Legacy intelligence-only mode:** A plain-text CVE list remains supported without an asset CSV. Use *either* `-CveListPath` or `-ContextCsvPath`, not both.
 
 ```powershell
 .\Invoke-CveRiskAssessment.ps1 `
-    -CveListPath '.\cves.txt' `
-    -ContextCsvPath '.\Asset-Context.csv'
+    -CveListPath '.\cves.txt'
 ```
+
+Blank and `#` comment lines in the TXT list are ignored; valid CVEs are deduplicated. TXT-only mode also generates an asset-context CSV template for later use.
+
+#### Console output and scoring
+
+The startup banner explains the required CSV columns and all five `AssetExposure` values. The final summary shows each CVE/asset combination, exposure, `ContextualRiskScore` as `value/22`, and applicability. For the supplied NemesIIS example, the previously validated scores were:
+
+| Asset | AssetExposure | ContextualRiskScore | Applicability |
+|---|---|---|---|
+| IIS-PUBLIC-01 | Internet | **16/22** | Inconclusive |
+| IIS-INTERNAL-01 | VPNRestricted | **13/22** | Inconclusive |
+
+These are illustrative results for the sample inputs and point-in-time threat intelligence, not guarantees of future feed values. **22 is the maximum positive score under the default weights**, not a 100% risk probability. Strong compensating controls can subtract points; the score can differ across assets while the final priority remains the same. The exported `RiskScoreFactors` explains the score contributions.
 
 #### Data sources and caching
 
-The script automatically:
-- Downloads the CISA KEV JSON catalog.
-- Downloads and decompresses the FIRST EPSS daily CSV.
-- Retrieves NVD CVE records, descriptions, status, publication dates, and available CVSS metrics.
-- Caches KEV and EPSS feeds under the current user's local application-data directory for 24 hours by default.
-- Records source URLs, timestamps, record counts, file hashes, input-file hash, and NVD usage in a feed manifest.
+The script:
+- Downloads the CISA KEV JSON catalog and FIRST EPSS daily CSV (including decompression).
+- Retrieves NVD CVE records, descriptions, publication/status fields, and available CVSS metrics unless NVD is skipped.
+- Caches KEV and EPSS feeds in the current user's local application-data directory for 24 hours by default.
+- Writes a feed manifest with source URLs, timestamps, counts, feed hashes, input-file hash status, and NVD usage. If an input CSV is exclusively locked, hashing is retried and may be recorded as unavailable without inventing a digest.
 
-Use `-ForceFeedRefresh` to download fresh KEV and EPSS files regardless of cache age. Set the `NVD_API_KEY` environment variable when an NVD API key is available; do not place API keys in scripts or repositories.
+If available, supply the NVD API key through the `NVD_API_KEY` environment variable, not in the script or repository.
 
 #### Outputs
 
-Each run creates a timestamped output directory containing:
-- A detailed CSV assessment
-- Matching JSON evidence
-- A formatted Excel workbook
-- A feed-manifest JSON file
-- An automatically generated asset-context template when no context CSV is supplied
-- Invalid-input and collection-error CSV files when applicable
+The selected output directory contains timestamped artifacts:
+- Detailed assessment CSV, including one record per valid CVE/asset input row.
+- Matching JSON evidence.
+- Formatted Excel workbook (ImportExcel).
+- Feed-manifest JSON with collection and integrity metadata.
+- Invalid-input and collection-error CSV files when applicable.
+- An asset-context template when TXT-only mode is used.
 
-#### Interpretation
+`ContextualRiskScore` is numeric for automation; `ContextualRiskScoreDisplay` shows `value/22`, and `ContextualRiskScoreMaximum` records the denominator. Other fields include `AssetExposure`, `ExposureTier`, `ExposureRationale`, `RiskScoreFactors`, `ApplicabilityDisposition`, and `ContextualPriority`.
 
-Applicability is reported as:
-- **Confirmed**
-- **LikelyOrProbable**
-- **Inconclusive**
-- **NotConfirmed**
+#### Interpretation and limitations
 
-Contextual priority is reported as:
-- **P1_CRITICAL**
-- **P2_HIGH**
-- **P3_MEDIUM**
-- **P4_LOW**
-- **VALIDATE_URGENTLY**
-- **VALIDATE**
-- **DEPRIORITIZE_PENDING_NEW_EVIDENCE**
+**Applicability:** `Confirmed`, `LikelyOrProbable`, `Inconclusive`, or `NotConfirmed`.
 
-Priority is not derived from CVSS, EPSS, or KEV alone. A confirmed, Internet-accessible vulnerability requires applicable component, version, reachability, prerequisite, and context evidence before the script assigns a remediation priority. A negative or not-detected result is point-in-time evidence and does not prove permanent absence.
+**ContextualPriority:** `P1_CRITICAL`, `P2_HIGH`, `P3_MEDIUM`, `P4_LOW`, `VALIDATE_URGENTLY`, `VALIDATE`, or `DEPRIORITIZE_PENDING_NEW_EVIDENCE`.
 
-The script requires PowerShell 7.2 or later and the ImportExcel module. ImportExcel is installed for the current user when missing unless `-DoNotInstallMissingModules` is specified.
+- With only the three required CSV columns, component presence, affected version, reachability, and exploit prerequisites are unverified, so applicability remains **Inconclusive**.
+- Exposure values and optional evidence are supplied by the operator; the script does not independently scan hosts, validate VPN/SSO enforcement, or confirm exploitation.
+- CISA KEV, EPSS, CVSS, and exposure points support prioritization but do not by themselves prove an asset is vulnerable.
+- `Unknown` is not equivalent to safe, absent, or not affected. Negative findings are point-in-time and do not establish permanent absence.
+- The script is read-only for assessed systems. ImportExcel is installed for the current user when missing unless `-DoNotInstallMissingModules` is supplied.
 
 This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
