@@ -25,6 +25,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1 (NGINX / HTTP2 / HTTP3)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
     - [Help](#assetattributionenginepsm1) | [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1)
     - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1 (IIS / NemesIIS / HTTP.sys)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
+    - [Help](#verifycfps1) | [VerifyCF.ps1 (Cloudflare Public-Path Verification)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/VerifyCF.ps1)
     - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
     - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
   - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
@@ -1999,7 +2000,6 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 **Common name:** Shared Infrastructure Attribution Engine
 
 **Repository path:** `generic/AssetAttributionEngine.psm1`  
-**Internal version:** 2.3.0 (stable, unversioned filename)
 
 **Required companion module for all four validators:**
 - `IIS-CVE-Validator.ps1`
@@ -2034,4 +2034,37 @@ Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET chec
 ```
 
 **Highlights:** endpoint/alias deduplication, safe ASP.NET probes, Windows build/KB correlation when host evidence is supplied, KEV/EPSS, Cloudflare-path checks and shared attribution. Remote IIS detection does not establish a vulnerable build or confirmed bypass.
+
+#### VerifyCF.ps1
+
+**Common name:** Cloudflare Public-Path Verification  
+**Repository path:** `generic/VerifyCF.ps1`  
+**Version:** 1.1.0  
+**Requires:** PowerShell 7 or later; no companion module.
+
+Read-only, CSV-driven verification of whether public HTTP responses show Cloudflare proxy traversal. The tool reports DNS/nameserver association separately, flags DNS-only candidates, and uses colorful per-host progress with timestamped CSV/JSON exports.
+
+##### Key checks
+- **Cloudflare HTTP traversal:** checks `Server: cloudflare`, `CF-Ray`, `CF-Cache-Status`, `CF-Mitigated`, and Cloudflare cookies.
+- **DNS evidence:** collects resolved addresses and nameservers without treating Cloudflare DNS as proof of proxying.
+- **Clear dispositions:** confirmed traversal, HTTP proxy not observed, DNS-only candidate, inconclusive, or not applicable to generic web testing.
+- **Service endpoints:** skips generic homepage testing of `msoid.*` and `enterpriseenrollment.*` by default; use `-IncludeServiceEndpoints` to include them.
+- **Safety:** no redirect following, direct-origin probing, or WAF attack payloads. WAF enforcement and direct-origin reachability remain unverified.
+
+##### Usage
+
+Input CSV: `Hostname` column (optional `IP Address` inventory column).
+
+```powershell
+Set-Location '.\generic'
+.\VerifyCF.ps1 -InputFile '.\assets.csv'
+```
+
+Optional HTTP fallback and longer timeouts:
+
+```powershell
+.\VerifyCF.ps1 -InputFile '.\assets.csv' -IncludeHttpFallback -TimeoutSeconds 20 -DelayMilliseconds 250
+```
+
+**Output:** `VerifyCF-Results-YYYYMMDD-HHMMSS.csv` and `.json` in the selected output directory. A missing Cloudflare HTTP indicator does not prove WAF absence or that every path bypasses Cloudflare.
 
