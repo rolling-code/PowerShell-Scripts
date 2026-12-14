@@ -2037,11 +2037,6 @@ Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET chec
 
 #### VerifyCF.ps1
 
-**Common name:** Cloudflare Public-Path Verification  
-**Repository path:** `generic/VerifyCF.ps1`  
-**Version:** 1.1.0  
-**Requires:** PowerShell 7 or later; no companion module.
-
 Read-only, CSV-driven verification of whether public HTTP responses show Cloudflare proxy traversal. The tool reports DNS/nameserver association separately, flags DNS-only candidates, and uses colorful per-host progress with timestamped CSV/JSON exports.
 
 ##### Key checks
