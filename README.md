@@ -29,6 +29,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
     - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
   - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
+    - [Help](#checktenantpasswordpolicyps1) | [CheckTenantPasswordPolicy.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/CheckTenantPasswordPolicy.ps1)
     - [Help](#get_az_tokenps1) | [get_az_token.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_az_token.ps1)
     - [Help](#aadinternals_audit6ps1) | [aadinternals_audit6.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/aadinternals_audit6.ps1)
     - [Help](#get_policiesps1) | [get_policies.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/Azure%20Active%20Directory/get_policies.ps1)
@@ -117,6 +118,25 @@ Review each script's comment-based help, parameters, prerequisites, and safety n
 - Contributions and suggestions are welcome!
 
 ## --  Section: Azure Active Directory --
+---
+#### CheckTenantPasswordPolicy.ps1
+
+Performs a read-only Microsoft Entra Smart Lockout configuration check using an existing Azure CLI authentication session and Microsoft Graph.
+
+- Identifies whether custom Password Rule Settings exist.
+- Displays configured lockout values when available.
+- Reports Microsoft's documented defaults when no custom settings are detected.
+- Does not modify tenant settings or perform failed-password attempts.
+
+**Usage:**
+
+```powershell
+Set-Location '.\Azure Active Directory'
+.\CheckTenantPasswordPolicy.ps1
+```
+
+**Interpretation:** Microsoft's public-cloud defaults are 10 failed attempts and an initial 60-second lockout. When no custom policy is returned, these defaults are expected, but runtime enforcement is not independently verified.
+
 ---
 ### `Check-AllPowerfulAzurePerms3.ps1`
 A series of insightful articles on cloud permissions was recently published by Sonrai Security:
@@ -1183,8 +1203,6 @@ whenChanged       : 1/19/2026 12:56:35 PM
 ### `Set-EdgePqcMode.ps1`
 
 **Repository path:** `generic/Set-EdgePqcMode.ps1`  
-**Current version:** `1.1.0`  
-**Requires:** PowerShell 7 or later, Windows, and Microsoft Edge
 
 Set-EdgePqcMode.ps1 creates and manages an isolated Microsoft Edge test profile that accepts only TLS 1.3 connections. Modern Edge already prefers TLS 1.3 and offers hybrid post-quantum `X25519MLKEM768` key agreement to compatible servers. The tool's additional control is removal of TLS 1.2 fallback, including legacy static-RSA cipher suites that do not provide forward secrecy.
 
@@ -1266,9 +1284,7 @@ These results establish the intended differential behavior for the tested Edge v
 
 ### `Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1`
 
-**Repository path:** `generic/Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1`  
-**Current version:** 1.5.1  
-**Requires:** PowerShell 7 or later and `qpdf.exe` available in `PATH`
+**Requires:**  `qpdf.exe` available in `PATH`
 
 PeeDeeEff is a local-only, evidence-oriented PDF triage utility. It inspects every file in an operator-supplied folder, distinguishes PDF content from non-PDF content, invokes qpdf for structural and object-aware analysis, validates selected active-content indicators, and exports timestamped CSV and JSON evidence. Document content is not uploaded or executed.
 
@@ -1383,18 +1399,6 @@ By default, the script creates `PeeDeeEff-Results` beneath the assessed folder a
 
 Evidence includes file identity and SHA-256, duplicate-group size, PDF signature and header offset, qpdf status and warnings, analysis completeness, encryption and permission details, JavaScript classifications, action objects and targets, normalized-content PE evidence, final disposition, findings, informational observations, and operational errors.
 
-#### Interpretation and limitations
-
-- A clean result is not proof that a document is safe or permanently free of malicious content.
-- qpdf warnings may indicate malformed, reconstructed, nonconforming, or unusually generated content without proving malicious intent.
-- Recognized Adobe form JavaScript remains active content. Confirm that the behavior is required or sanitize the document when interactive forms are unnecessary.
-- A Launch action remains a quarantine lead until the complete target and intended business requirement are understood.
-- URI and named actions are recorded for context and are not automatically treated as malicious.
-- Permission encryption with an empty opening password may restrict copying or modification while allowing normal viewing.
-- The PE check validates structural relationships but does not execute or detonate a payload.
-- Password protection, unsupported PDF features, malformed objects, parser differences, or qpdf limitations may reduce coverage.
-- Keep antimalware scanning, EDR, content disarm and reconstruction, controlled publishing, SHA-256 verification, authorization, versioning, and audit logging in the document-intake pipeline.
-
 ### `kickoff.ps1`
 
 Configures common PowerShell prerequisites used by scripts in this repository. The script can install or update required modules and can set up PowerSploit when run from Windows PowerShell 5.1 after the PowerSploit repository has been cloned locally.
@@ -1408,8 +1412,6 @@ Run from the repository root:
 ---
 ### `Check-ArtexSetup-v1.1.0.ps1`
 
-**Repository path:** `generic/Check-ArtexSetup-v1.1.0.ps1`  
-**Current version:** 1.1.0  
 Checks whether Docker Desktop and Ollama are installed and ready for a local ARTEX deployment. The script reports Git, Docker, Docker Compose, Ollama, LLM model, repository, branch, commit, container, and listener details. If ARTEX is not already present at the configured repository path, the script explains the expected location and asks before cloning it. Existing installations and running containers are handled without creating a duplicate clone.
 
 Run the setup and open the local ARTEX interface:
@@ -1431,8 +1433,6 @@ Docker Desktop and Ollama must already be installed and operational. When either
 
 ### `Start-ArtexWebAssessment-v1.1.0.ps1`
 
-**Repository path:** `generic/Start-ArtexWebAssessment-v1.1.0.ps1`  
-**Current version:** 1.1.0  
 Creates a generic first-run ARTEX web-assessment package for an operator-supplied HTTPS origin. The script validates the local ARTEX, Docker, Git, and Ollama environment; checks target DNS and HTTPS reachability; writes a timestamped campaign prompt and metadata file; copies the prompt to the clipboard; and displays Microsoft Edge extension setup steps. Campaign files are saved under `C:\Tools\ARTEX-Campaigns` by default.
 
 Create a first-run campaign for an authorized non-production web application:
@@ -1455,9 +1455,6 @@ Use the baseline profile or a different campaign-data directory:
 Supply only the HTTPS origin, without credentials, query parameters, fragments, or an application path. Authentication, when required, is established through the normal browser workflow.
 
 ### `Test-Feeds3.ps1`
-
-**Repository path:** `generic/Test-Feeds3.ps1`  
-**Current version:** 2.0.1
 
 Performs a lightweight, read-only reachability comparison using current OpenPhish URL indicators and IPSum IP indicators. The script is intended to help assess whether a machine's DNS, network, browser-independent filtering, firewall, or upstream security controls appear to prevent connections to sampled threat-intelligence indicators.
 
@@ -1604,9 +1601,7 @@ foo.com
 ---
 ### `Set-DynamicNrptDomainBlock.ps1`
 
-**Repository path:** `generic/Set-DynamicNrptDomainBlock.ps1`  
-**Current version:** 2.7.1  
-**Requires:** Windows PowerShell 5.1 or PowerShell 7, an elevated session, and Windows NRPT support
+**Requires:** An elevated session
 
 Creates and maintains local Windows Name Resolution Policy Table (NRPT) sinkhole rules for validated malicious or high-risk DNS namespaces. The script downloads current intelligence, merges all remote feeds with the local known-bad list, normalizes and deduplicates entries in memory, applies the local allow-list, and transactionally replaces only the NRPT rules owned by the tool.
 
@@ -1686,10 +1681,6 @@ pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-S
 ```
 
 ### `Invoke-CveRiskAssessment.ps1`
-
-**Repository path:** `generic/Invoke-CveRiskAssessment.ps1`  
-**Current version:** 2.6.0  
-**Requires:** PowerShell 7.2 or later and the ImportExcel module.
 
 Performs read-only, bulk CVE intelligence enrichment and asset-specific contextual risk scoring. The preferred workflow uses **one CSV input file** with CVE identifiers, asset names, and exposure classifications. The script retrieves CISA Known Exploited Vulnerabilities (KEV), FIRST EPSS scores, and NVD CVSS/description evidence, then exports CSV, JSON, Excel, and feed-manifest artifacts.
 
@@ -1785,20 +1776,6 @@ The selected output directory contains timestamped artifacts:
 
 `ContextualRiskScore` is numeric for automation; `ContextualRiskScoreDisplay` shows `value/22`, and `ContextualRiskScoreMaximum` records the denominator. Other fields include `AssetExposure`, `ExposureTier`, `ExposureRationale`, `RiskScoreFactors`, `ApplicabilityDisposition`, and `ContextualPriority`.
 
-#### Interpretation and limitations
-
-**Applicability:** `Confirmed`, `LikelyOrProbable`, `Inconclusive`, or `NotConfirmed`.
-
-**ContextualPriority:** `P1_CRITICAL`, `P2_HIGH`, `P3_MEDIUM`, `P4_LOW`, `VALIDATE_URGENTLY`, `VALIDATE`, or `DEPRIORITIZE_PENDING_NEW_EVIDENCE`.
-
-- With only the three required CSV columns, component presence, affected version, reachability, and exploit prerequisites are unverified, so applicability remains **Inconclusive**.
-- Exposure values and optional evidence are supplied by the operator; the script does not independently scan hosts, validate VPN/SSO enforcement, or confirm exploitation.
-- CISA KEV, EPSS, CVSS, and exposure points support prioritization but do not by themselves prove an asset is vulnerable.
-- `Unknown` is not equivalent to safe, absent, or not affected. Negative findings are point-in-time and do not establish permanent absence.
-- The script is read-only for assessed systems. ImportExcel is installed for the current user when missing unless `-DoNotInstallMissingModules` is supplied.
-
-This product uses data from the NVD API but is not endorsed or certified by the NVD.
-
 ### `Test-GitHubRepositorySecurity.ps1`
 
 `Test-GitHubRepositorySecurity.ps1` performs a read-only assessment of security controls configured for one or more GitHub repositories. It uses the authenticated GitHub CLI session to collect repository and default-branch evidence, then reports whether key GitHub security capabilities are enabled, unavailable, or require additional validation.
@@ -1830,13 +1807,6 @@ Set-Location '.\generic'
 .\Test-GitHubRepositorySecurity.ps1 `
     -Repository 'owner/first-repository', 'owner/second-repository'
 ```
-
-#### Interpretation and limitations
-
-- A successful API response is stronger evidence than a repository setting inferred from public metadata.
-- `Not configured`, `not detected`, `unavailable`, and `access denied` are different outcomes and should not be treated as equivalent.
-- The assessment is point-in-time and read-only. It does not enable GitHub Advanced Security, create rulesets, change branch protection, dismiss alerts, or modify repository settings.
-- Repository access alone may not provide access to code-scanning, Dependabot, secret-scanning, or organization-level policy evidence.
 
 ### `Invoke-PythonRepositorySecurityScan.ps1`
 
@@ -1875,14 +1845,6 @@ Review the script's comment-based help for its complete current parameter set:
 ```powershell
 Get-Help .\Invoke-PythonRepositorySecurityScan.ps1 -Full
 ```
-
-#### Interpretation and limitations
-
-- Scanner output is a lead for review, not automatic proof of exploitability.
-- Dependency findings require confirmation that the affected package and version are deployed or reachable in the application path.
-- Static-analysis findings require source review and, where appropriate, controlled reproduction of the reported behavior.
-- A clean result is limited to the tools, rules, files, dependencies, exclusions, and repository revision assessed during that run.
-- The orchestrator does not replace manual code review, deployment validation, runtime testing, or verification of compensating controls.
 
 ### `WP-CVE-Validator.ps1`
 
