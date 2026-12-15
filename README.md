@@ -26,6 +26,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#assetattributionenginepsm1) | [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1)
     - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1 (IIS / NemesIIS / HTTP.sys)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
     - [Help](#verifycfps1) | [VerifyCF.ps1 (Cloudflare Public-Path Verification)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/VerifyCF.ps1)
+    - [Help](#test-webtlspolicyps1) | [Test-WebTlsPolicy.ps1 (TLS and Certificate Assessment)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-WebTlsPolicy.ps1)
     - [Help](#test-githubrepositorysecurityps1) | [Test-GitHubRepositorySecurity.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-GitHubRepositorySecurity.ps1)
     - [Help](#invoke-pythonrepositorysecurityscanps1) | [Invoke-PythonRepositorySecurityScan.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PythonRepositorySecurityScan.ps1)
   - **[Folder: Azure Active Directory/](#section-azure-active-directory)**
@@ -2025,3 +2026,30 @@ Optional HTTP fallback and longer timeouts:
 
 **Output:** `VerifyCF-Results-YYYYMMDD-HHMMSS.csv` and `.json` in the selected output directory. A missing Cloudflare HTTP indicator does not prove WAF absence or that every path bypasses Cloudflare.
 
+#### Test-WebTlsPolicy.ps1
+
+**Repository path:** `generic/Test-WebTlsPolicy.ps1`  
+**Requires:** PowerShell 7+ and Nmap (`ssl-enum-ciphers`); optional companion module [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) in the same directory.
+
+Assesses HTTPS endpoints for supported TLS versions, accepted TLS 1.2 cipher suites, and the presented certificate's hostname match, trust, and expiration. Also records Cloudflare public-path indicators and hosting attribution separately to help route remediation. Hosting attribution does **not** affect TLS or certificate results.
+
+- **TLS policy:** Fails legacy TLS below 1.2 and flags TLS 1.2 suites outside the script's strict ECDHE/AEAD allowlist; TLS 1.3 is required by this baseline. A cipher-policy failure is not necessarily an exploitable vulnerability or a Qualys SSL Labs grade.
+- **Certificate evidence:** Reports subject, issuer, expiration, signature and public-key information, hostname match, and chain trust.
+- **Results:** Colorful per-host progress, specific reasons, and timestamped CSV/JSON exports. Incomplete scans remain inconclusive; wildcard certificate patterns are skipped.
+
+##### Usage
+
+Input CSV requires `Hostname`; optional columns include `Port`, `Testable`, `Source`, and `Notes`.
+
+```powershell
+Set-Location '.\generic'
+.\Test-WebTlsPolicy.ps1 -InputFile '.\tls-hosts.csv' -OutputDirectory '.\TLSAssessment'
+```
+
+Check a single hostname:
+
+```powershell
+.\Test-WebTlsPolicy.ps1 -Hostname 'example.org' -Port 443
+```
+
+**Output:** `WebTlsPolicy-Results-YYYYMMDD-HHMMSS.csv` and `.json`. The tool performs multiple TLS handshakes per target; use it only within an authorized assessment scope. It does not validate origin-server TLS behind a proxy, WAF enforcement, or post-quantum key exchange.
