@@ -121,7 +121,40 @@ $KnownBadEntries = @(
     'caprocktb.com',
     'upwardsaverbc.com',
     'ksmbc-bank.live',
-    'bnkunited.com'
+    'bnkunited.com',
+	
+	# December 2026 - Potential Teams vishing / passkey phishing
+    # Source: Steven Lim, LinkedIn threat intelligence, December 2026
+    # Classification: Reported suspicious; independent domain-level
+    # maliciousness verification pending.
+    # Precautionary local NRPT blocking.
+
+    # Passkey and authentication-themed domains
+    'upgrade-passkey.com',
+    'passkey-enroll.com',
+    'google-passkeycare.com',
+    'lloydsbank-passkeys.com',
+    'registermypasskey.com',
+    'withpasskey.com',
+    'deploy-passkey.icu',
+    'deploy-passkey.com',
+    'passkeycare.com',
+    'mypasskeyenroll.com',
+    'onboardingpasskeys.com',
+
+    # IT helpdesk impersonation
+    'helpdesksso.com',
+    'helpdesk-safepal.com',
+    'helpdesksynckey.com',
+    'helpdeskregisterkey.com',
+    'connecthelpdesksupport.com',
+
+    # Brand and financial institution impersonation
+    'helpdesk-coinbase.com',
+    'barclayshelpdeskchat.com',
+    'onlinehelpdeskanz.com',
+    'pncpinaclehelpdesk.com',
+    'ledgerlivehelpdesk.com'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
