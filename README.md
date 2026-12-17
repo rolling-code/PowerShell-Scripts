@@ -1203,7 +1203,6 @@ whenChanged       : 1/19/2026 12:56:35 PM
 
 ### `Set-EdgePqcMode.ps1`
 
-**Repository path:** `generic/Set-EdgePqcMode.ps1`  
 
 Set-EdgePqcMode.ps1 creates and manages an isolated Microsoft Edge test profile that accepts only TLS 1.3 connections. Modern Edge already prefers TLS 1.3 and offers hybrid post-quantum `X25519MLKEM768` key agreement to compatible servers. The tool's additional control is removal of TLS 1.2 fallback, including legacy static-RSA cipher suites that do not provide forward secrecy.
 
@@ -1683,12 +1682,12 @@ pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-S
 
 ### `Invoke-CveRiskAssessment.ps1`
 
-Performs read-only, bulk CVE intelligence enrichment and asset-specific contextual risk scoring. The preferred workflow uses **one CSV input file** with CVE identifiers, asset names, and exposure classifications. The script retrieves CISA Known Exploited Vulnerabilities (KEV), FIRST EPSS scores, and NVD CVSS/description evidence, then exports CSV, JSON, Excel, and feed-manifest artifacts.
+Performs read-only, bulk CVE intelligence enrichment and asset-specific contextual risk scoring. The preferred workflow uses **one CSV input file** with CVE identifiers, asset names, and exposure classifications. The script retrieves CISA KEV, VulnCheck KEV, FIRST EPSS scores, and NVD CVSS/description evidence, then exports CSV, JSON, Excel, and feed-manifest artifacts.
 
 The tool separates:
 - **CVSS:** technical severity, not an asset-specific risk score.
 - **EPSS:** predicted exploitation probability and percentile, not proof of exploitation against an asset.
-- **CISA KEV:** known exploitation in the wild, not proof that a particular asset is affected.
+- **CISA KEV and VulnCheck KEV:** reported exploitation intelligence, not proof that a particular asset is affected.
 - **AssetExposure:** operator-supplied network exposure used in the contextual score.
 - **Applicability:** evidence of affected component, version, reachability, and prerequisites, when optionally supplied.
 - **ContextualRiskScore and ContextualPriority:** explainable relative prioritization, not calibrated probabilities.
@@ -1708,7 +1707,7 @@ Use the companion file [`generic/CveRiskAssessment-Example-Assets.csv`](generic/
 - Rows beginning with `#` in the `CVE` column are explanatory comments and are ignored. The example CSV includes an exposure-value legend using these rows.
 - Additional columns such as `AffectedVersion`, `Reachability`, `ExploitPrerequisites`, `ComponentPresence`, `CompensatingControls`, `BusinessCriticality`, `Evidence`, and `EvidenceSource` are optional. Missing evidence remains `Unknown`; the tool does not fabricate applicability.
 
-**Allowed `AssetExposure` values (hardcoded in v2.6.0):**
+**Allowed `AssetExposure` values:**
 
 | Value | Relative score contribution | Meaning |
 |---|---:|---|
@@ -1758,7 +1757,7 @@ These are illustrative results for the sample inputs and point-in-time threat in
 #### Data sources and caching
 
 The script:
-- Downloads the CISA KEV JSON catalog and FIRST EPSS daily CSV (including decompression).
+- Loads CISA KEV, VulnCheck KEV, and FIRST EPSS through the shared module.
 - Retrieves NVD CVE records, descriptions, publication/status fields, and available CVSS metrics unless NVD is skipped.
 - Caches KEV and EPSS feeds in the current user's local application-data directory for 24 hours by default.
 - Writes a feed manifest with source URLs, timestamps, counts, feed hashes, input-file hash status, and NVD usage. If an input CSV is exclusively locked, hashing is retried and may be recorded as unavailable without inventing a digest.
@@ -1851,8 +1850,6 @@ Get-Help .\Invoke-PythonRepositorySecurityScan.ps1 -Full
 
 **Common name:** WordPress / PHP CVE Validator (including PHP-FPM)
 
-**Repository path:** `generic/WP-CVE-Validator.ps1`  
-**Version:** 4.1.0  
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
 Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/EPSS enrichment, Cloudflare public-path checks, and shared DNS/hosting/management attribution. Version and exposure evidence are not automatic proof of exploitability.
@@ -1897,6 +1894,23 @@ Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/E
 - **CVE-2026-129501**: PHP 8.4 DOM serialization double-free. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-129292**: PHP-FPM status-page cross-site scripting. CVSS: see current NVD/CVE evidence.
 
+- **CVE-2024-8928**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2025-2636**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-128988**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150185**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150387**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150630**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150690**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150691**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150728**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-150739**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151055**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151056**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151070**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151083**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151112**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+- **CVE-2026-151113**: Additional PHP or WordPress vulnerability assessment; see the script catalog for affected versions and prerequisites.
+
 **Additional baseline:** `WP-CORE-2026-10-28` checks the WordPress security backport baseline (not a CVE).
 
 #### Usage
@@ -1905,14 +1919,12 @@ Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/E
 .\WP-CVE-Validator.ps1 -DomainListPath '.\wordpress-domains.txt'
 ```
 
-**Highlights:** safe public behavioral checks, plugin/PHP prerequisite evidence, CVSS/KEV/EPSS, Cloudflare traversal, and shared provider attribution. Results are exported to CSV/JSON. Check current CVSS in the output; no fixed score is asserted here where the source is not verified.
+**Highlights:** safe public behavioral checks, plugin/PHP prerequisite evidence, CVSS/CISA KEV/VulnCheck KEV/EPSS, Cloudflare traversal, and shared provider attribution. Results are exported to CSV/JSON. Check current CVSS in the output; no fixed score is asserted here where the source is not verified.
 
 #### SSH-CVE-Validator.ps1
 
 **Common name:** OpenSSH / Terrapin / regreSSHion Validator
 
-**Repository path:** `generic/SSH-CVE-Validator.ps1`  
-**Version:** 1.3.1  
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
 Read-only SSH banner and optional Nmap algorithm/authentication assessment, with CVSS/KEV/EPSS enrichment and shared DNS/provider attribution. Cloudflare HTTP/WAF traversal is **not** tested over SSH.
@@ -1937,8 +1949,6 @@ Read-only SSH banner and optional Nmap algorithm/authentication assessment, with
 
 **Common name:** NGINX / OpenResty HTTP/2 and HTTP/3 CVE Validator
 
-**Repository path:** `generic/NGINX-CVE-Validator-v2.1.0.ps1`  
-**Version:** 2.1.0  
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
 Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-path checks, shared provider/management attribution, and CSV/JSON evidence.
@@ -1962,9 +1972,8 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 
 **Common name:** Shared Infrastructure Attribution Engine
 
-**Repository path:** `generic/AssetAttributionEngine.psm1`  
 
-**Required companion module for all four validators:**
+**Shared module used by the validators and attribution tools:**
 - `IIS-CVE-Validator.ps1`
 - `NGINX-CVE-Validator-v2.1.0.ps1`
 - `SSH-CVE-Validator.ps1`
@@ -1972,14 +1981,12 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 
 Provides shared DNS/CNAME, authoritative nameserver, reverse-DNS, provider-IP-range, HTTP-response, Cloudflare-path, Azure-platform and managed-hosting attribution. Separates **network provider**, **management ownership**, **patch responsibility**, and **Cloudflare traversal**; none is inferred from a DNS or cloud IP match alone.
 
-Keep this module alongside all four validators. Future module improvements retain the filename `AssetAttributionEngine.psm1` while incrementing the internal version.
+Keep this module alongside the tools that import it, including VerifyCF.ps1 and Invoke-CveRiskAssessment.ps1. Future module improvements retain the filename `AssetAttributionEngine.psm1` while incrementing the internal version.
 
 #### IIS-CVE-Validator.ps1
 
 **Common name:** IIS / HTTP.sys / NemesIIS Validator
 
-**Repository path:** `generic/IIS-CVE-Validator.ps1`  
-**Version:** 1.9.0  
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
 Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET checks, CVSS/KEV/EPSS intelligence, Cloudflare public-path verification, and shared infrastructure attribution.
@@ -2000,7 +2007,7 @@ Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET chec
 
 #### VerifyCF.ps1
 
-Read-only, CSV-driven verification of whether public HTTP responses show Cloudflare proxy traversal. The tool reports DNS/nameserver association separately, flags DNS-only candidates, and uses colorful per-host progress with timestamped CSV/JSON exports.
+Read-only, TXT-driven verification of whether public HTTP responses show Cloudflare proxy traversal. The tool reports DNS/nameserver association separately, flags DNS-only candidates, and uses colorful per-host progress with timestamped CSV/JSON exports.
 
 ##### Key checks
 - **Cloudflare HTTP traversal:** checks `Server: cloudflare`, `CF-Ray`, `CF-Cache-Status`, `CF-Mitigated`, and Cloudflare cookies.
@@ -2011,24 +2018,23 @@ Read-only, CSV-driven verification of whether public HTTP responses show Cloudfl
 
 ##### Usage
 
-Input CSV: `Hostname` column (optional `IP Address` inventory column).
+Input TXT: one hostname or URL per line, with blank lines and comments allowed.
 
 ```powershell
 Set-Location '.\generic'
-.\VerifyCF.ps1 -InputFile '.\assets.csv'
+.\VerifyCF.ps1 -InputFile '.\targets.txt'
 ```
 
 Optional HTTP fallback and longer timeouts:
 
 ```powershell
-.\VerifyCF.ps1 -InputFile '.\assets.csv' -IncludeHttpFallback -TimeoutSeconds 20 -DelayMilliseconds 250
+.\VerifyCF.ps1 -InputFile '.\targets.txt' -IncludeHttpFallback -TimeoutSeconds 20 -DelayMilliseconds 250
 ```
 
 **Output:** `VerifyCF-Results-YYYYMMDD-HHMMSS.csv` and `.json` in the selected output directory. A missing Cloudflare HTTP indicator does not prove WAF absence or that every path bypasses Cloudflare.
 
 #### Test-WebTlsPolicy.ps1
 
-**Repository path:** `generic/Test-WebTlsPolicy.ps1`  
 **Requires:** PowerShell 7+ and Nmap (`ssl-enum-ciphers`); optional companion module [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) in the same directory.
 
 Assesses HTTPS endpoints for supported TLS versions, accepted TLS 1.2 cipher suites, and the presented certificate's hostname match, trust, and expiration. Also records Cloudflare public-path indicators and hosting attribution separately to help route remediation. Hosting attribution does **not** affect TLS or certificate results.
