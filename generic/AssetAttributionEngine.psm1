@@ -2,7 +2,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:EngineVersion = '2.3.0'
+$script:EngineVersion = '2.6.0'
 $script:Catalog = $null
 $script:CacheDirectory = $null
 $script:TimeoutSeconds = 20
@@ -341,4 +341,224 @@ function Get-AssetProviderAttribution {
     }
 }
 
-Export-ModuleMember -Function Initialize-AssetAttributionEngine,Get-AssetProviderAttribution,Get-ExplicitAssetManagement,Write-AttributionStatus
+
+# Shared threat intelligence. The caller supplies a cache directory; no token is persisted.
+function Get-SharedThreatIntelligence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$CacheDirectory,
+        [switch]$ForceRefresh,
+        [int]$MaximumAgeHours = 24,
+        [string]$VulnCheckToken = $env:VULNCHECK_API_TOKEN
+    )
+    New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
+    $kevPath = Join-Path $CacheDirectory 'known_exploited_vulnerabilities.json'
+    $gzPath = Join-Path $CacheDirectory 'epss_scores-current.csv.gz'
+    $csvPath = Join-Path $CacheDirectory 'epss_scores-current.csv'
+    $vcPath = Join-Path $CacheDirectory 'vulncheck-kev.zip'
+    $status = [ordered]@{ CisaKev='Unavailable'; FirstEpss='Unavailable'; VulnCheckKev='Unavailable' }
+    function Update-Feed([string]$Uri,[string]$Path,[string]$Name,[hashtable]$Headers) {
+        $exists = Test-Path -LiteralPath $Path -PathType Leaf
+        if ($exists -and -not $ForceRefresh -and ([datetime]::UtcNow-(Get-Item -LiteralPath $Path).LastWriteTimeUtc).TotalHours -le $MaximumAgeHours) { return 'Cached' }
+        $temp = "$Path.download"
+        try {
+            $args = @{Uri=$Uri;OutFile=$temp;TimeoutSec=120;ErrorAction='Stop';Headers=$Headers}
+            if ($PSVersionTable.PSVersion.Major -le 5) { $args.UseBasicParsing=$true }
+            Invoke-WebRequest @args | Out-Null
+            if (-not (Test-Path -LiteralPath $temp) -or (Get-Item -LiteralPath $temp).Length -eq 0) { throw 'Empty download' }
+            Move-Item -LiteralPath $temp -Destination $Path -Force
+            return 'Fresh'
+        } catch {
+            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+            Write-Warning "$Name refresh failed: $($_.Exception.Message)"
+            if ($exists) { return 'CachedFallback' }
+            return 'Unavailable'
+        }
+    }
+    $status.CisaKev=Update-Feed 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json' $kevPath 'CISA KEV' @{'Accept'='application/json'}
+    $status.FirstEpss=Update-Feed 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz' $gzPath 'FIRST EPSS' @{}
+    if ($status.FirstEpss -ne 'Unavailable' -and ((-not (Test-Path -LiteralPath $csvPath)) -or (Get-Item -LiteralPath $gzPath).LastWriteTimeUtc -gt (Get-Item -LiteralPath $csvPath).LastWriteTimeUtc)) {
+        try {
+            $inputStream=[IO.File]::OpenRead($gzPath)
+            try {
+                $gzip=[IO.Compression.GzipStream]::new($inputStream,[IO.Compression.CompressionMode]::Decompress)
+                try {
+                    $tempCsv="$csvPath.download"; $outputStream=[IO.File]::Create($tempCsv)
+                    try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+                    Move-Item -LiteralPath $tempCsv -Destination $csvPath -Force
+                } finally { $gzip.Dispose() }
+            } finally { $inputStream.Dispose() }
+        } catch { Write-Warning "EPSS decompression failed: $($_.Exception.Message)"; $status.FirstEpss='Unavailable' }
+    }
+    if ([string]::IsNullOrWhiteSpace($VulnCheckToken)) {
+        Write-Host '[INFO] VULNCHECK_API_TOKEN is NOT set. VulnCheck KEV will be skipped; CISA KEV and FIRST EPSS remain enabled.' -ForegroundColor Yellow
+    } else {
+        Write-Host '[INFO] VULNCHECK_API_TOKEN detected. Using it for VulnCheck KEV authentication (token hidden).' -ForegroundColor Cyan
+    }
+    if (-not [string]::IsNullOrWhiteSpace($VulnCheckToken)) {
+        $vcFresh=(Test-Path -LiteralPath $vcPath) -and -not $ForceRefresh -and (([datetime]::UtcNow-(Get-Item -LiteralPath $vcPath).LastWriteTimeUtc).TotalHours -le $MaximumAgeHours)
+        if ($vcFresh) { $status.VulnCheckKev='Cached' }
+        else {
+            try {
+                $headers=@{Authorization="Bearer $VulnCheckToken";Accept='application/json'}
+                $response=Invoke-RestMethod -Uri 'https://api.vulncheck.com/v3/backup/vulncheck-kev' -Headers $headers -TimeoutSec 90 -ErrorAction Stop
+                $backup=@($response.data | Where-Object { $_.url } | Select-Object -First 1)[0]
+                $downloadUrl=$backup.url
+                if (-not $downloadUrl -or ([uri]$downloadUrl).Scheme -ne 'https') { throw 'VulnCheck backup did not supply an HTTPS download URL.' }
+                if ([string]$backup.filename -notmatch '(?i)\.zip$') { throw 'Unexpected VulnCheck backup type; expected ZIP.' }
+                $status.VulnCheckKev=Update-Feed $downloadUrl $vcPath 'VulnCheck KEV' @{}
+                # Backup URLs are temporary; never export or log them (they may be signed).
+            } catch {
+                Write-Warning "VulnCheck KEV unavailable: $($_.Exception.Message)"
+                $status.VulnCheckKev=if(Test-Path -LiteralPath $vcPath){'CachedFallback'}else{'Unavailable'}
+            }
+        }
+    } else { $status.VulnCheckKev='NotConfigured' }
+    $kev=@{}; $epss=@{}; $vc=@{}
+    if ($status.CisaKev -ne 'Unavailable') {
+        try { foreach($item in @((Get-Content -LiteralPath $kevPath -Raw | ConvertFrom-Json).vulnerabilities)) { if($item.cveID){$kev[[string]$item.cveID]=$item} } }
+        catch { $status.CisaKev='Unavailable';Write-Warning "CISA KEV parse failed: $($_.Exception.Message)" }
+    }
+    if ($status.FirstEpss -ne 'Unavailable' -and (Test-Path -LiteralPath $csvPath)) {
+        try {
+            $rows=Get-Content -LiteralPath $csvPath | Where-Object { $_ -and -not $_.StartsWith('#') } | ConvertFrom-Csv
+            foreach($item in $rows) { if($item.cve){$epss[[string]$item.cve]=$item} }
+        } catch { $status.FirstEpss='Unavailable';Write-Warning "FIRST EPSS parse failed: $($_.Exception.Message)" }
+    }
+    if ($status.VulnCheckKev -notin @('Unavailable','NotConfigured','CachedNoToken')) {
+        try {
+            Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
+            $archive=[IO.Compression.ZipFile]::OpenRead($vcPath)
+            try {
+                $members=@($archive.Entries | Where-Object { $_.Name -match '(?i)\.(json|jsonl|ndjson)$' })
+                if ($members.Count -eq 0) { throw 'ZIP contains no JSON/JSONL members.' }
+                foreach ($member in $members) {
+                    $stream=$member.Open()
+                    try {
+                        $reader=[IO.StreamReader]::new($stream)
+                        try {
+                            $text=$reader.ReadToEnd()
+                            $records=@()
+                            try {
+                                $doc=ConvertFrom-Json -InputObject $text -ErrorAction Stop
+                                if ($null -ne $doc.data) { $records=@($doc.data) }
+                                elseif ($doc -is [array]) { $records=@($doc) }
+                                else { $records=@($doc) }
+                            } catch {
+                                $records=@($text -split '\r?\n' | Where-Object { $_.Trim() } | ForEach-Object { ConvertFrom-Json -InputObject $_ -ErrorAction Stop })
+                            }
+                            foreach($item in $records) {
+                                foreach($id in @($item.cve)) {
+                                    if($id -match '^CVE-\d{4}-\d{4,}$') { $vc[[string]$id]=$item }
+                                }
+                            }
+                        } finally { $reader.Dispose() }
+                    } finally { $stream.Dispose() }
+                }
+            } finally { $archive.Dispose() }
+            if ($vc.Count -eq 0) { throw 'No CVE records found in VulnCheck backup.' }
+        } catch { $status.VulnCheckKev='Unavailable';Write-Warning "VulnCheck KEV parse failed: $($_.Exception.Message)" }
+    }
+    [pscustomobject]@{ CisaKev=$kev; FirstEpss=$epss; VulnCheckKev=$vc; Status=[pscustomobject]$status; Paths=[pscustomobject]@{CisaKev=$kevPath;FirstEpss=$csvPath;VulnCheckKev=$vcPath}; Attribution='VulnCheck KEV data provided by VulnCheck (vulncheck.com)' }
+}
+
+function Import-SharedHostTargets {
+    <# Reads one hostname or HTTP(S) URL per line. No network access. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Target file not found: $Path" }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $lineNumber = 0
+    foreach ($line in [IO.File]::ReadLines((Resolve-Path -LiteralPath $Path).ProviderPath)) {
+        $lineNumber++
+        $value = ($line -replace '\s+#.*$','').Trim()
+        if (-not $value -or $value.StartsWith('#')) { continue }
+        if ($value -match '\s' -or $value -match '[,;]' -or $value -match '^\*\.') {
+            Write-Warning "Skipping invalid target at line ${lineNumber}: $value"
+            continue
+        }
+        $candidate = if ($value -match '^(?i)https?://') { $value } else { "https://$value" }
+        $uri = $null
+        if (-not [uri]::TryCreate($candidate,[UriKind]::Absolute,[ref]$uri) -or
+            $uri.Scheme -notin @('http','https') -or -not $uri.Host -or
+            $uri.UserInfo -or $uri.Host -match '[\s*]' -or
+            $uri.AbsolutePath -ne '/' -or $uri.Query -or $uri.Fragment) {
+            Write-Warning "Skipping invalid target at line ${lineNumber}: $value"
+            continue
+        }
+        $hostName = $uri.Host.ToLowerInvariant()
+        $key = '{0}://{1}:{2}' -f $uri.Scheme,$hostName,$uri.Port
+        if ($seen.Add($key)) {
+            [pscustomobject]@{ Host=$hostName; Scheme=$uri.Scheme; Port=$uri.Port; Url=($uri.GetLeftPart([UriPartial]::Authority) + '/'); InventoryIP='' ; SourceLine=$lineNumber }
+        }
+    }
+}
+
+function Get-SharedCloudflareEvidence {
+    [CmdletBinding()]
+    param([System.Collections.IDictionary]$Headers)
+    $values = @{}
+    foreach ($name in @('Server','CF-Ray','CF-Cache-Status','CF-Mitigated','Set-Cookie')) {
+        $value = ''
+        if ($null -ne $Headers) {
+            foreach ($key in $Headers.Keys) {
+                if ([string]$key -ieq $name) {
+                    $value = (@($Headers[$key]) | ForEach-Object { [string]$_ }) -join '; '
+                    break
+                }
+            }
+        }
+        $values[$name] = $value
+    }
+    $signals = [Collections.Generic.List[string]]::new()
+    if ($values['Server'] -match '(?i)(^|[,\s])cloudflare([,\s/]|$)') { $signals.Add('Server: cloudflare') }
+    if ($values['CF-Ray']) { $signals.Add('CF-Ray') }
+    if ($values['CF-Cache-Status']) { $signals.Add('CF-Cache-Status') }
+    if ($values['CF-Mitigated']) { $signals.Add('CF-Mitigated') }
+    if ($values['Set-Cookie'] -match '(?i)(?:^|[,;\s])(?:__cf_bm|cf_clearance|__cflb)=') { $signals.Add('Cloudflare cookie') }
+    [pscustomobject]@{
+        PublicPathThroughCloudflare=($signals.Count -gt 0)
+        Indicators=($signals -join '; ')
+        WafEnforcement='NotVerified'
+        OriginProtected='NotVerified'
+        Server=$values['Server']
+        CfRay=$values['CF-Ray']
+        CfCacheStatus=$values['CF-Cache-Status']
+        CfMitigated=$values['CF-Mitigated']
+    }
+}
+
+
+function Get-SharedCveIntelligence {
+    <# Consistent KEV tri-state classification and EPSS fields; never infer absent from an unavailable feed. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Cve,[Parameter(Mandatory)][object]$Feeds)
+    $cisaStatus=[string]$Feeds.Status.CisaKev
+    $vcStatus=[string]$Feeds.Status.VulnCheckKev
+    $epssStatus=[string]$Feeds.Status.FirstEpss
+    $cisa = if ($cisaStatus -eq 'Unavailable') { $null } else { [bool]$Feeds.CisaKev.ContainsKey($Cve) }
+    $vc = if ($vcStatus -in @('Unavailable','NotConfigured','CachedNoToken')) { $null } else { [bool]$Feeds.VulnCheckKev.ContainsKey($Cve) }
+    $classification = if ($null -eq $cisa -or $null -eq $vc) { 'Unknown - KEV feed unavailable' }
+        elseif ($cisa -and $vc) { 'Both' }
+        elseif ($cisa) { 'CISA Only' }
+        elseif ($vc) { 'VulnCheck Only' }
+        else { 'Neither' }
+    $kev = if ($null -ne $cisa -and $cisa) { $Feeds.CisaKev[$Cve] } else { $null }
+    $epss = if ($epssStatus -ne 'Unavailable' -and $Feeds.FirstEpss.ContainsKey($Cve)) { $Feeds.FirstEpss[$Cve] } else { $null }
+    $score = $null; $percentile = $null
+    if ($epss) {
+        $score = [double]::Parse([string]$epss.epss,[Globalization.CultureInfo]::InvariantCulture)
+        $percentile = [double]::Parse([string]$epss.percentile,[Globalization.CultureInfo]::InvariantCulture)
+    }
+    [pscustomobject]@{
+        CVE=$Cve; CisaKev=$cisa; VulnCheckKev=$vc; KevClassification=$classification
+        CisaKevFeedStatus=$cisaStatus; VulnCheckKevFeedStatus=$vcStatus; EpssFeedStatus=$epssStatus
+        ThreatIntelligenceStatus="CISA=$cisaStatus; VulnCheck=$vcStatus; EPSS=$epssStatus"
+        KevDateAdded=if ($kev) { $kev.dateAdded } else { $null }
+        EpssScore=$score
+        EpssProbabilityPercent=if ($null -ne $score) { [math]::Round($score*100,4) } else { $null }
+        EpssPercentilePercent=if ($null -ne $percentile) { [math]::Round($percentile*100,4) } else { $null }
+    }
+}
+
+Export-ModuleMember -Function Initialize-AssetAttributionEngine,Get-AssetProviderAttribution,Get-ExplicitAssetManagement,Write-AttributionStatus,Get-SharedThreatIntelligence,Get-SharedCloudflareEvidence,Import-SharedHostTargets,Get-SharedCveIntelligence

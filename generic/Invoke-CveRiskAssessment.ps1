@@ -48,7 +48,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$ScriptVersion = '2.6.0'
+$ScriptVersion = '2.7.3'
 $MaximumContextualRiskScore = 22
 $ExposurePoints = [ordered]@{
     Internet = 6
@@ -145,37 +145,6 @@ function Test-CacheFresh {
     if ($ForceFeedRefresh -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     $Age = [datetime]::UtcNow - (Get-Item -LiteralPath $Path).LastWriteTimeUtc
     return $Age.TotalHours -le $MaximumCacheAgeHours
-}
-
-function Save-RemoteFile {
-    param([Parameter(Mandatory)][string]$Uri, [Parameter(Mandatory)][string]$Destination, [Parameter(Mandatory)][string]$Label)
-    if (Test-CacheFresh -Path $Destination) {
-        Write-Pass "$Label cache is current: $Destination"
-        return
-    }
-    Write-InfoMessage "Downloading $Label from $Uri"
-    $TemporaryPath = "$Destination.download"
-    Invoke-WebRequest -Uri $Uri -OutFile $TemporaryPath -UserAgent $UserAgent -MaximumRedirection 10
-    if (-not (Test-Path -LiteralPath $TemporaryPath) -or (Get-Item -LiteralPath $TemporaryPath).Length -eq 0) {
-        throw "$Label download was empty."
-    }
-    Move-Item -LiteralPath $TemporaryPath -Destination $Destination -Force
-    Write-Pass "$Label downloaded: $Destination"
-}
-
-function Expand-GzipFile {
-    param([Parameter(Mandatory)][string]$SourcePath, [Parameter(Mandatory)][string]$DestinationPath)
-    $InputStream = [System.IO.File]::OpenRead($SourcePath)
-    try {
-        $GzipStream = [System.IO.Compression.GzipStream]::new($InputStream, [System.IO.Compression.CompressionMode]::Decompress)
-        try {
-            $OutputStream = [System.IO.File]::Create($DestinationPath)
-            try { $GzipStream.CopyTo($OutputStream) }
-            finally { $OutputStream.Dispose() }
-        }
-        finally { $GzipStream.Dispose() }
-    }
-    finally { $InputStream.Dispose() }
 }
 
 function Get-EnglishDescription {
@@ -448,43 +417,21 @@ if ($PSBoundParameters.ContainsKey('AssetExposure') -and $ContextMap.Count -gt 0
 if ($PSBoundParameters.ContainsKey('AssetName') -and $ContextMap.Count -gt 0) {
     throw 'Do not combine -AssetName with -ContextCsvPath. Specify asset names in the CSV.'
 }
-Write-Stage 'Downloading or reusing authoritative threat-intelligence feeds.'
-$KevPath = Join-Path $CacheDirectory 'known_exploited_vulnerabilities.json'
-$EpssGzipPath = Join-Path $CacheDirectory 'epss_scores-current.csv.gz'
-$EpssCsvPath = Join-Path $CacheDirectory 'epss_scores-current.csv'
-Save-RemoteFile -Uri $KevUri -Destination $KevPath -Label 'CISA KEV JSON catalog'
-Save-RemoteFile -Uri $EpssUri -Destination $EpssGzipPath -Label 'FIRST EPSS daily CSV'
-$EpssCsvExists = Test-Path -LiteralPath $EpssCsvPath -PathType Leaf
-$EpssCsvIsOlder = if ($EpssCsvExists) {
-    (Get-Item -LiteralPath $EpssGzipPath).LastWriteTimeUtc -gt (Get-Item -LiteralPath $EpssCsvPath).LastWriteTimeUtc
-} else {
-    $true
-}
-if ($ForceFeedRefresh -or -not $EpssCsvExists -or $EpssCsvIsOlder) {
-    Write-InfoMessage 'Decompressing EPSS CSV.'
-    Expand-GzipFile -SourcePath $EpssGzipPath -DestinationPath $EpssCsvPath
-}
-
-Write-Stage 'Loading CISA KEV and FIRST EPSS evidence.'
-$KevDocument = Get-Content -LiteralPath $KevPath -Raw | ConvertFrom-Json
-$KevEntries = @(Get-SafeProperty $KevDocument 'vulnerabilities')
-$KevByCve = @{}
-foreach ($Entry in $KevEntries) { $KevByCve[[string](Get-SafeProperty $Entry 'cveID')] = $Entry }
-
-# FIRST's daily EPSS file begins with a metadata comment before the CSV header.
-# Remove comment and blank lines before parsing so cve, epss, and percentile map correctly.
-$EpssDataLines = @(Get-Content -LiteralPath $EpssCsvPath | Where-Object {
-    -not [string]::IsNullOrWhiteSpace($_) -and -not $_.StartsWith('#')
-})
-if ($EpssDataLines.Count -lt 2) { throw 'The FIRST EPSS CSV did not contain a header and data rows.' }
-$EpssRows = @($EpssDataLines | ConvertFrom-Csv)
-$EpssByCve = @{}
-foreach ($Entry in $EpssRows) {
-    $Id = [string](Get-SafeProperty $Entry 'cve')
-    if (-not [string]::IsNullOrWhiteSpace($Id)) { $EpssByCve[$Id] = $Entry }
-}
-Write-Pass "KEV entries loaded: $($KevByCve.Count)"
-Write-Pass "EPSS entries loaded: $($EpssByCve.Count)"
+Write-Stage 'Loading shared CISA KEV, FIRST EPSS, and VulnCheck KEV intelligence.'
+$ModulePath = Join-Path $PSScriptRoot 'AssetAttributionEngine.psm1'
+if (-not (Test-Path -LiteralPath $ModulePath)) { throw "Required shared module missing: $ModulePath" }
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$SharedFeeds = Get-SharedThreatIntelligence -CacheDirectory $CacheDirectory -ForceRefresh:$ForceFeedRefresh
+$KevPath = $SharedFeeds.Paths.CisaKev
+$EpssCsvPath = $SharedFeeds.Paths.FirstEpss
+$KevByCve = $SharedFeeds.CisaKev
+$EpssByCve = $SharedFeeds.FirstEpss
+$VulnCheckByCve = $SharedFeeds.VulnCheckKev
+$KevDocument = if (Test-Path -LiteralPath $KevPath) { Get-Content -LiteralPath $KevPath -Raw | ConvertFrom-Json } else { $null }
+$KevEntries = @($KevByCve.Values)
+Write-Pass "CISA KEV entries loaded: $($KevByCve.Count)"
+Write-Pass "FIRST EPSS entries loaded: $($EpssByCve.Count)"
+Write-InfoMessage "VulnCheck KEV status: $($SharedFeeds.Status.VulnCheckKev); entries: $($VulnCheckByCve.Count) (data provided by VulnCheck)"
 
 $Results = [System.Collections.Generic.List[object]]::new()
 $Index = 0
@@ -512,7 +459,7 @@ foreach ($CveId in $Cves) {
     $ComponentPresence = Normalize-ContextValue (Get-SafeProperty $Context 'ComponentPresence') @('Confirmed','NotDetected','Unknown')
     $BusinessCriticality = Normalize-ContextValue (Get-SafeProperty $Context 'BusinessCriticality') @('Critical','High','Medium','Low','Unknown')
     $Applicability = Get-ApplicabilityDisposition -ComponentPresence $ComponentPresence -AffectedVersion $AffectedVersion -Reachability $Reachability -ExploitPrerequisites $ExploitPrerequisites
-    $Priority = Get-ContextualPriority -IsKev ($null -ne $KevEntry) -Epss $EpssScore -Percentile $EpssPercentile -CvssBaseScore $Cvss.BaseScore -CvssSeverity ([string]$Cvss.Severity).ToUpperInvariant() -Applicability $Applicability -AssetExposure $EffectiveExposure -CompensatingControls $CompensatingControls -BusinessCriticality $BusinessCriticality
+    $Priority = Get-ContextualPriority -IsKev (($null -ne $KevEntry) -or $VulnCheckByCve.ContainsKey($CveId)) -Epss $EpssScore -Percentile $EpssPercentile -CvssBaseScore $Cvss.BaseScore -CvssSeverity ([string]$Cvss.Severity).ToUpperInvariant() -Applicability $Applicability -AssetExposure $EffectiveExposure -CompensatingControls $CompensatingControls -BusinessCriticality $BusinessCriticality
 
     $Results.Add([pscustomobject][ordered]@{
         CVE = $CveId
@@ -526,7 +473,12 @@ foreach ($CveId in $Cves) {
         CvssSeverity = $Cvss.Severity
         CvssVector = $Cvss.Vector
         CvssSource = $Cvss.Source
-        CisaKev = $null -ne $KevEntry
+        VulnCheckKev = (Get-SharedCveIntelligence -Cve $CveId -Feeds $SharedFeeds).VulnCheckKev
+        CisaKevFeedStatus = [string]$SharedFeeds.Status.CisaKev
+        VulnCheckKevFeedStatus = [string]$SharedFeeds.Status.VulnCheckKev
+        EpssFeedStatus = [string]$SharedFeeds.Status.FirstEpss
+        ExploitationEvidence = if ($KevByCve.ContainsKey($CveId) -and $VulnCheckByCve.ContainsKey($CveId)) { 'Both' } elseif ($KevByCve.ContainsKey($CveId)) { 'CisaOnly' } elseif ($VulnCheckByCve.ContainsKey($CveId)) { 'VulnCheckOnly' } elseif ($SharedFeeds.Status.VulnCheckKev -in @('Unavailable','NotConfigured')) { 'IncompleteSources' } else { 'Neither' }
+        CisaKev = (Get-SharedCveIntelligence -Cve $CveId -Feeds $SharedFeeds).CisaKev
         KevDateAdded = if ($KevEntry) { Get-SafeProperty $KevEntry 'dateAdded' } else { $null }
         KevDueDate = if ($KevEntry) { Get-SafeProperty $KevEntry 'dueDate' } else { $null }
         KevKnownRansomwareCampaignUse = if ($KevEntry) { Get-SafeProperty $KevEntry 'knownRansomwareCampaignUse' } else { '' }
@@ -582,6 +534,8 @@ if ($InvalidLines.Count -gt 0) { $InvalidLines.ToArray() | Export-Csv -LiteralPa
 if ($Errors.Count -gt 0) { $Errors.ToArray() | Export-Csv -LiteralPath $ErrorPath -NoTypeInformation -Encoding utf8 }
 
 $FeedManifest = [ordered]@{
+    VulnCheckKevStatus = $SharedFeeds.Status.VulnCheckKev
+    VulnCheckKevAttribution = 'VulnCheck KEV data provided by VulnCheck (vulncheck.com)'
     ScriptVersion = $ScriptVersion
     GeneratedUtc = [datetime]::UtcNow.ToString('o')
     Identity = "$([Environment]::UserDomainName)\$([Environment]::UserName)"

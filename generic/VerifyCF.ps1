@@ -1,18 +1,18 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    VerifyCF v1.1.0 - read-only Cloudflare public-path verification from CSV.
+    VerifyCF v1.2.0 - read-only Cloudflare public-path verification from TXT.
 .DESCRIPTION
-    Reads CSV with Hostname and optional IP Address columns. Sends one initial-hop HTTPS
+    Reads TXT with one hostname or HTTP(S) URL per line. Sends one initial-hop HTTPS
     GET request per unique hostname, inspects HTTP response headers for Cloudflare edge
     indicators, and separately collects public DNS/NS evidence. Never follows redirects,
     probes origin IPs, sends attack payloads, or assumes that Cloudflare means WAF enabled.
     A reachable response without Cloudflare headers is HTTP Proxy Not Observed on the tested path,
     NOT proof that Cloudflare or WAF is absent globally.
-    Input IP Address values are inventory only and are never used as HTTP targets.
+    Input lines support blank lines and # comments; no origin IP probing.
     CSV and JSON evidence are written to the specified output directory.
 .PARAMETER InputFile
-    CSV file with Hostname (or Host, FQDN, Domain, URL, Asset Name) and optional IP Address.
+    TXT file with one hostname or HTTP(S) URL per line. Inline # comments supported.
 .PARAMETER OutputDirectory
     Directory for timestamped CSV and JSON results; defaults to the current directory.
 .PARAMETER IncludeHttpFallback
@@ -28,11 +28,11 @@
     these identity/enrollment DNS service records are classified Not Applicable to
     generic website WAF testing; DNS is still inspected.
 .EXAMPLE
-    .\VerifyCF.ps1 -InputFile '.\Web_assets_without_a_WAF_confirmed_by_live_tests.csv'
+    .\VerifyCF.ps1 -InputFile '.\targets.txt'
 .EXAMPLE
-    .\VerifyCF.ps1 -InputFile '.\assets.csv' -IncludeHttpFallback -TimeoutSeconds 20
+    .\VerifyCF.ps1 -InputFile '.\targets.txt' -IncludeHttpFallback -TimeoutSeconds 20
 .NOTES
-    PowerShell 7+. Does not require AssetAttributionEngine.psm1 or third-party modules.
+    PowerShell 7+. Requires AssetAttributionEngine.psm1 in the same directory.
     No claim is made about Cloudflare WAF enforcement or origin-IP concealment.
 #>
 [CmdletBinding()]
@@ -50,7 +50,7 @@ param(
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$ToolVersion = '1.1.0'
+$ToolVersion = '1.2.0'
 
 function Write-Status {
     param([string]$Text,[ValidateSet('Step','Info','Good','Warn','Bad')][string]$Level='Info')
@@ -71,34 +71,6 @@ function Show-Banner {
     Write-Host $banner -ForegroundColor Cyan
     Write-Host "    VerifyCF v$ToolVersion | Public-path evidence, not WAF proof" -ForegroundColor White
     Write-Host ''
-}
-function Get-Value {
-    param($Object,[string]$Name)
-    if ($null -eq $Object) { return '' }
-    $prop = $Object.PSObject.Properties | Where-Object { $_.Name -ieq $Name } | Select-Object -First 1
-    if ($null -eq $prop) { return '' }
-    return [string]$prop.Value
-}
-function Get-Hostname {
-    param([string]$Value)
-    $v = $Value.Trim().Trim('"').Trim("'")
-    if (-not $v -or $v -match '[\s,;]') { return $null }
-    if ($v -notmatch '^(?i)https?://') { $v = 'https://' + $v }
-    $uri = $null
-    if (-not [uri]::TryCreate($v,[UriKind]::Absolute,[ref]$uri)) { return $null }
-    if ($uri.Scheme -notin @('https','http')) { return $null }
-    $hostName = $uri.IdnHost.TrimEnd('.').ToLowerInvariant()
-    if ($hostName -notmatch '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$' -or $hostName -notmatch '\.') { return $null }
-    if ($hostName.Length -gt 253 -or $hostName.Contains('..')) { return $null }
-    return $hostName
-}
-function Get-Header {
-    param($Headers,[string]$Name)
-    if ($null -eq $Headers) { return '' }
-    foreach ($key in $Headers.Keys) {
-        if ([string]$key -ieq $Name) { return [string]($Headers[$key] -join ', ') }
-    }
-    return ''
 }
 function Invoke-PublicRequest {
     param([string]$Url)
@@ -139,27 +111,6 @@ function Invoke-PublicRequest {
         if ($handler) { $handler.Dispose() }
     }
     return [pscustomobject]$result
-}
-function Get-CloudflareSignals {
-    param($Response)
-    $server = Get-Header $Response.Headers 'Server'
-    $ray = Get-Header $Response.Headers 'CF-Ray'
-    $cache = Get-Header $Response.Headers 'CF-Cache-Status'
-    $mitigated = Get-Header $Response.Headers 'CF-Mitigated'
-    $cookie = Get-Header $Response.Headers 'Set-Cookie'
-    $signals = [System.Collections.Generic.List[string]]::new()
-    if ($server -match '(?i)(^|[,\s])cloudflare([,\s/]|$)') { $signals.Add('Server: cloudflare') }
-    if ($ray) { $signals.Add('CF-Ray') }
-    if ($cache) { $signals.Add('CF-Cache-Status') }
-    if ($mitigated) { $signals.Add('CF-Mitigated') }
-    if ($cookie -match '(?i)(?:^|[,;\s])(?:__cf_bm|cf_clearance|__cflb)=') { $signals.Add('Cloudflare cookie') }
-    $status = if ($signals.Count -gt 0) { 'Confirmed' }
-        elseif ($null -ne $Response.Status) { 'HTTP Proxy Not Observed' }
-        else { 'Inconclusive' }
-    return [pscustomobject]@{
-        Assessment=$status; Indicators=($signals -join '; '); Server=$server
-        CfRay=$ray; CfCacheStatus=$cache; CfMitigated=$mitigated
-    }
 }
 function Get-EndpointCategory {
     param([string]$HostName)
@@ -223,30 +174,12 @@ function Get-DnsEvidence {
 Show-Banner
 Write-Status 'Mode: public HTTPS initial hop, no redirects followed, no origin-IP probing.' Step
 Write-Status 'Cloudflare traversal, DNS association, and WAF enforcement are separate questions.' Info
-$inputRows = @(Import-Csv -LiteralPath $InputFile)
-if ($inputRows.Count -eq 0) { throw 'Input CSV has no data rows.' }
-$headers = @($inputRows[0].PSObject.Properties.Name)
-$targetColumn = @('Hostname','Host','FQDN','Domain','URL','Asset Name','Asset') | Where-Object { $headers -contains $_ } | Select-Object -First 1
-if (-not $targetColumn) { throw "CSV must have a hostname column. Found: $($headers -join ', ')" }
-$ipColumn = @('IP Address','IPAddress','IP','IPs') | Where-Object { $headers -contains $_ } | Select-Object -First 1
-Write-Status "CSV rows=$($inputRows.Count) | Hostname column=$targetColumn | Inventory IP column=$(if ($ipColumn) { $ipColumn } else { 'none' })" Good
-$targets = [System.Collections.Generic.List[object]]::new()
-$seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-$invalid = 0
-foreach ($row in $inputRows) {
-    $raw = Get-Value $row $targetColumn
-    $hostName = Get-Hostname $raw
-    if (-not $hostName) {
-        $invalid++
-        Write-Status "Skipping invalid hostname: $raw" Warn
-        continue
-    }
-    if ($seen.Add($hostName)) {
-        $targets.Add([pscustomobject]@{ Host=$hostName; InventoryIP=if ($ipColumn) { Get-Value $row $ipColumn } else { '' } })
-    }
-}
-if ($targets.Count -eq 0) { throw 'No valid hostnames found in input CSV.' }
-Write-Status "Unique hostnames=$($targets.Count) | Invalid rows=$invalid | Duplicate rows=$($inputRows.Count-$targets.Count-$invalid)" Good
+$modulePath = Join-Path $PSScriptRoot 'AssetAttributionEngine.psm1'
+if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw "Required shared module missing: $modulePath" }
+Import-Module -Name $modulePath -Force -ErrorAction Stop
+$targets = @(Import-SharedHostTargets -Path $InputFile)
+if ($targets.Count -eq 0) { throw 'No valid hostnames or URLs found in input TXT.' }
+Write-Status "Unique targets=$($targets.Count) | Input=$InputFile" Good
 $results = [System.Collections.Generic.List[object]]::new()
 $i = 0
 foreach ($target in $targets) {
@@ -268,15 +201,17 @@ foreach ($target in $targets) {
         Write-Status "  ${category}: DNS-only classification; generic HTTPS homepage test skipped" Warn
     }
     else {
-        $url = "https://$hostName/"
+        $url = $target.Url
         Write-Status "  HTTP: GET $url (headers only, no redirects)" Info
         $response = Invoke-PublicRequest $url
-        if ($null -eq $response.Status -and $IncludeHttpFallback) {
+        if ($null -eq $response.Status -and $IncludeHttpFallback -and $target.Scheme -eq 'https') {
             $url = "http://$hostName/"
             Write-Status "  HTTPS unavailable: trying HTTP $url" Warn
             $response = Invoke-PublicRequest $url
         }
-        $cf = Get-CloudflareSignals $response
+        $shared = Get-SharedCloudflareEvidence -Headers $response.Headers
+        $assessment = if ($shared.PublicPathThroughCloudflare) { 'Confirmed' } elseif ($null -ne $response.Status) { 'HTTP Proxy Not Observed' } else { 'Inconclusive' }
+        $cf = [pscustomobject]@{ Assessment=$assessment; Indicators=$shared.Indicators; Server=$shared.Server; CfRay=$shared.CfRay; CfCacheStatus=$shared.CfCacheStatus; CfMitigated=$shared.CfMitigated }
         $level = if ($cf.Assessment -eq 'Confirmed') { 'Good' } elseif ($cf.Assessment -eq 'HTTP Proxy Not Observed') { 'Warn' } else { 'Bad' }
         Write-Status "  Response: $(if ($null -ne $response.Status) { "HTTP $($response.Status)" } else { 'No HTTP response' }) | $($response.ElapsedMs) ms" Info
         if ($response.Redirect) { Write-Status "  Redirect recorded, NOT followed: $($response.Redirect)" Warn }
