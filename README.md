@@ -1852,6 +1852,12 @@ Get-Help .\Invoke-PythonRepositorySecurityScan.ps1 -Full
 
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
+**VulnCheck KEV setup:** For VulnCheck KEV enrichment through the shared `generic/AssetAttributionEngine.psm1`, set the API token in the current PowerShell session before running this validator. Never commit a real token.
+
+```powershell
+$env:VULNCHECK_API_TOKEN = 'vulncheck_xxx'
+```
+
 Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/EPSS enrichment, Cloudflare public-path checks, and shared DNS/hosting/management attribution. Version and exposure evidence are not automatic proof of exploitability.
 
 #### CVE coverage
@@ -1873,6 +1879,10 @@ Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/E
 - **CVE-2026-85097**: Bricksforge arbitrary file upload / RCE. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-8809**: Advanced Custom Fields: Extended privilege escalation. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-114432**: Contact Form 7 arbitrary file upload. CVSS: see current NVD/CVE evidence.
+
+**Dolibarr ERP/CRM (application-specific; separate from PHP runtime)**
+
+- **CVE-2026-156008:** Dolibarr Website module code injection through 24.0.4. Passive public product/version correlation only; authenticated website-write permission and custom PHP execution require authoritative validation. CVSS: see current NVD/CVE evidence.
 
 **PHP runtime**
 - **CVE-2026-109618**: PHP out-of-memory corruption / possible RCE. CVSS: see current NVD/CVE evidence.
@@ -1927,6 +1937,12 @@ Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/E
 
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
+**VulnCheck KEV setup:** For VulnCheck KEV enrichment through the shared `generic/AssetAttributionEngine.psm1`, set the API token in the current PowerShell session before running this validator. Never commit a real token.
+
+```powershell
+$env:VULNCHECK_API_TOKEN = 'vulncheck_xxx'
+```
+
 Read-only SSH banner and optional Nmap algorithm/authentication assessment, with CVSS/KEV/EPSS enrichment and shared DNS/provider attribution. Cloudflare HTTP/WAF traversal is **not** tested over SSH.
 
 #### CVE coverage
@@ -1951,6 +1967,12 @@ Read-only SSH banner and optional Nmap algorithm/authentication assessment, with
 
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
 
+**VulnCheck KEV setup:** For VulnCheck KEV enrichment through the shared `generic/AssetAttributionEngine.psm1`, set the API token in the current PowerShell session before running this validator. Never commit a real token.
+
+```powershell
+$env:VULNCHECK_API_TOKEN = 'vulncheck_xxx'
+```
+
 Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-path checks, shared provider/management attribution, and CSV/JSON evidence.
 
 #### CVE coverage
@@ -1958,6 +1980,7 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 - **CVE-2026-123007:** NGINX HTTP/2 affected-version and protocol prerequisite assessment; CVSS: see current NVD evidence.
 - **CVE-2026-123633:** NGINX HTTP/2 upstream-proxy/connection-resource prerequisite assessment; CVSS: see current NVD evidence.
 - **CVE-2026-121810:** NGINX HTTP/3/QUIC affected-version and protocol prerequisite assessment; CVSS: see current NVD evidence.
+- **CVE-2026-113425:** NGINX mail-proxy `auth_http` use-after-free; requires mail proxying with `proxy on` and `auth_http`. Public HTTP checks cannot confirm the mail-proxy prerequisites. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-123634:** NGINX proxy resolver / mirror / SSI subrequest configuration prerequisite assessment; CVSS: see current NVD evidence.
 
 #### Usage
@@ -1988,6 +2011,12 @@ Keep this module alongside the tools that import it, including VerifyCF.ps1 and 
 **Common name:** IIS / HTTP.sys / NemesIIS Validator
 
 **Required companion module:** [`AssetAttributionEngine.psm1`](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1) (same `generic/` directory).
+
+**VulnCheck KEV setup:** For VulnCheck KEV enrichment through the shared `generic/AssetAttributionEngine.psm1`, set the API token in the current PowerShell session before running this validator. Never commit a real token.
+
+```powershell
+$env:VULNCHECK_API_TOKEN = 'vulncheck_xxx'
+```
 
 Read-only IIS/HTTP.sys assessment with active, non-destructive HTTP/ASP.NET checks, CVSS/KEV/EPSS intelligence, Cloudflare public-path verification, and shared infrastructure attribution.
 
