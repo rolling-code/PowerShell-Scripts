@@ -22,7 +22,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#set-dynamicnrptdomainblockps1) | [Set-DynamicNrptDomainBlock.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-DynamicNrptDomainBlock.ps1)
     - [Help](#wp-cve-validatorps1) | [WP-CVE-Validator.ps1 (WordPress / PHP CVEs)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/WP-CVE-Validator.ps1)
     - [Help](#ssh-cve-validatorps1) | [SSH-CVE-Validator.ps1 (OpenSSH / Terrapin / regreSSHion)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SSH-CVE-Validator.ps1)
-    - [Help](#nginx-cve-validator-v210ps1) | [NGINX-CVE-Validator-v2.1.0.ps1 (NGINX / HTTP2 / HTTP3)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator-v2.1.0.ps1)
+    - [Help](#nginx-cve-validatorps1) | [NGINX-CVE-Validator.ps1 (NGINX / HTTP2 / HTTP3)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/NGINX-CVE-Validator.ps1)
     - [Help](#assetattributionenginepsm1) | [AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1)
     - [Help](#iis-cve-validatorps1) | [IIS-CVE-Validator.ps1 (IIS / NemesIIS / HTTP.sys)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/IIS-CVE-Validator.ps1)
     - [Help](#verifycfps1) | [VerifyCF.ps1 (Cloudflare Public-Path Verification)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/VerifyCF.ps1)
@@ -1961,7 +1961,7 @@ Read-only SSH banner and optional Nmap algorithm/authentication assessment, with
 
 **Highlights:** endpoint deduplication, Nmap SSH algorithms and authentication-method checks, KEV/EPSS, and shared provider attribution. Banner/version matches are not proof of an unpatched server.
 
-#### NGINX-CVE-Validator-v2.1.0.ps1
+#### NGINX-CVE-Validator.ps1
 
 **Common name:** NGINX / OpenResty HTTP/2 and HTTP/3 CVE Validator
 
@@ -1986,7 +1986,7 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 #### Usage
 
 ```powershell
-.\NGINX-CVE-Validator-v2.1.0.ps1 -InputPath '.\nginx-targets.txt' -IncludeHttpFallback -ShowAliases
+.\NGINX-CVE-Validator.ps1 -InputPath '.\nginx-targets.txt' -IncludeHttpFallback -ShowAliases
 ```
 
 **Highlights:** HTTP protocol evidence, alias deduplication, Cloudflare traversal and shared hosting/management attribution. Public fingerprints cannot prove patch status or exploitability.
@@ -1998,7 +1998,7 @@ Read-only NGINX/OpenResty protocol and CVE assessment, with Cloudflare public-pa
 
 **Shared module used by the validators and attribution tools:**
 - `IIS-CVE-Validator.ps1`
-- `NGINX-CVE-Validator-v2.1.0.ps1`
+- `NGINX-CVE-Validator.ps1`
 - `SSH-CVE-Validator.ps1`
 - `WP-CVE-Validator.ps1`
 
