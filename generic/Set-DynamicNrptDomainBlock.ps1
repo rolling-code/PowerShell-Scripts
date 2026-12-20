@@ -122,8 +122,8 @@ $KnownBadEntries = @(
     'upwardsaverbc.com',
     'ksmbc-bank.live',
     'bnkunited.com',
-	
-	# December 2026 - Potential Teams vishing / passkey phishing
+
+    # December 2026 - Potential Teams vishing / passkey phishing
     # Source: Steven Lim, LinkedIn threat intelligence, December 2026
     # Classification: Reported suspicious; independent domain-level
     # maliciousness verification pending.
@@ -154,7 +154,35 @@ $KnownBadEntries = @(
     'barclayshelpdeskchat.com',
     'onlinehelpdeskanz.com',
     'pncpinaclehelpdesk.com',
-    'ledgerlivehelpdesk.com'
+    'ledgerlivehelpdesk.com',
+
+    # December 2026 - Glamira payment-card skimmer IOC reported by Scott Helme
+    'setativve.com',
+
+    # December 2026 - InstallFix infostealer delivery and persistence infrastructure (Push Security)
+    'flicknr4.com',
+    'mile9376.com',
+
+    # December 2026 - InstallFix fake developer/AI software installation sites (Push Security)
+    'claude-setup.com',
+    'codex-console.com',
+    'install-qwen.com',
+    'install-opencode.com',
+    'setup-hermes.com',
+    'ollama-setup.com',
+    'nodejs-setup.com',
+    'cyberduck.info',
+    'joplin-desktop.app',
+    'chocolatey.net',
+
+    # December 2026 - InstallFix malicious search-result redirect infrastructure (Push Security)
+    'codexcli.net',
+    'hermesagent-labs.com',
+    'geminicli.co.com',
+    'qwencode.co.com',
+    'opencode.co.com',
+    'nodejs.co.com',
+    'joplinapp.co.com'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
