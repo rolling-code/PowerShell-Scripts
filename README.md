@@ -1879,6 +1879,7 @@ Read-only WordPress Core, plugin, and PHP CVE assessment with current CVSS/KEV/E
 - **CVE-2026-85097**: Bricksforge arbitrary file upload / RCE. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-8809**: Advanced Custom Fields: Extended privilege escalation. CVSS: see current NVD/CVE evidence.
 - **CVE-2026-114432**: Contact Form 7 arbitrary file upload. CVSS: see current NVD/CVE evidence.
+- **CVE-2026-118130**: Gravity Forms <= 3.2.2 arbitrary file upload / conditional RCE; fixed in 3.2.3. CVSS 8.1.
 
 **Dolibarr ERP/CRM (application-specific; separate from PHP runtime)**
 
