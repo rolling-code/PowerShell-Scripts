@@ -11,7 +11,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#test-feeds3ps1) | [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
     - [Help](#set-edgepqcmodeps1) | [Set-EdgePqcMode.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-EdgePqcMode.ps1)
     - [Help](#check-artexsetupps1) | [Check-ArtexSetup.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup.ps1)
-    - [Help](#start-artexwebassessment-v110ps1) | [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
+    - [Help](#start-artexassessmentps1) | [Start-ArtexAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexAssessment.ps1)
     - [Help](#domains2ipsipv4onlyps1) | [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
     - [Help](#disablewindowsdefenderps1) | [DisableWindowsDefender.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/DisableWindowsDefender.ps1)
     - [Help](#kickoffps1) | [kickoff.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/kickoff.ps1)
@@ -1431,28 +1431,115 @@ Use a different repository location or installed Ollama model when required:
 
 Docker Desktop and Ollama must already be installed and operational. When either prerequisite is unavailable, the script reports why the environment is not ready and provides the applicable installation resource rather than attempting automated debugging.
 
-### `Start-ArtexWebAssessment-v1.1.0.ps1`
+### `Start-ArtexAssessment.ps1`
 
-Creates a generic first-run ARTEX web-assessment package for an operator-supplied HTTPS origin. The script validates the local ARTEX, Docker, Git, and Ollama environment; checks target DNS and HTTPS reachability; writes a timestamped campaign prompt and metadata file; copies the prompt to the clipboard; and displays Microsoft Edge extension setup steps. Campaign files are saved under `C:\Tools\ARTEX-Campaigns` by default.
+**CLI-driven offensive-security validation framework | ARTEX + PowerShell + Docker Desktop + local Ollama**
 
-Create a first-run campaign for an authorized non-production web application:
+[View `Start-ArtexAssessment.ps1` on GitHub](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexAssessment.ps1)
+
+`Start-ArtexAssessment.ps1` (v3.1.0; version stored inside the script) is a PowerShell 7+ REST API launcher for repeatable, authorized security-control validation. It authenticates to a local ARTEX deployment, reads an operator-authored assessment prompt, creates an ARTEX task, monitors its progress, and saves available task evidence to a local campaign directory. ARTEX coordinates planning and isolated workers with a locally hosted Ollama model. Defensive telemetry must be independently correlated with the assessment by the operator or SOC; a task's success or failure alone does not prove detection, blocking, or exploitability.
+
+#### Assessment Prompt Library
+
+**A key advantage is that assessment behavior is defined through reusable text-based prompts, not hardcoded inside the launcher.** Teams can select an authorized target and tailor the prompt's exact scope, permitted activity, rate/worker limits, evidence requirements, and expected defensive telemetry. `-Profile` is only a label; the prompt file defines the test. Suggested prompt-library entries (examples, not bundled files or guaranteed detection coverage):
+
+| Example prompt | Controlled validation objective | Potential defensive telemetry |
+|---|---|---|
+| `Cloudflare-AOF.txt` | HTTPS reconnaissance and WAF enforcement | Cloudflare security events and Ray IDs |
+| `SSH-AOF.txt` | SSH service identification on TCP/22 | FortiGate, FortiAnalyzer, SOC |
+| `RDP-AOF.txt` | Limited RDP connection testing | FortiGate, CrowdStrike |
+| `SMB-AOF.txt` | SMB service reconnaissance | CrowdStrike, network logs |
+| `DNS-AOF.txt` | DNS query visibility | DNS resolver/security logs |
+| `VPN-AOF.txt` | VPN connectivity monitoring | FortiGate, FortiAnalyzer |
+
+Prompts must constrain targets and activity, and ARTEX's native scope/approval policies must also be configured. Avoid committing internal target lists, credentials, and assessment evidence to a public repository.
+
+#### Prerequisites and setup
+
+1. Install **PowerShell 7+**, **Git**, **Docker Desktop** with a working Linux engine, and **Ollama** with a compatible locally available model.
+2. Clone/configure the upstream [ARTEX repository](https://github.com/BaaRai/ARTEX) (default local path `C:\Tools\ARTEX`); ARTEX uses PostgreSQL and containerized components.
+3. **Run [Check-ArtexSetup.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup.ps1) first.** It is the companion setup/readiness tool for Docker, ARTEX, PostgreSQL, Ollama and Docker Desktop isolation. Confirm the ARTEX health endpoint is responding before launching tasks. ARTEX's configured LLM must be reachable *from ARTEX*, not merely from the Windows host.
+4. Have an ARTEX login credential available. The launcher requests the password interactively; it does not save the password or bearer token to disk.
+5. Prepare a UTF-8 `.txt` prompt defining the approved target, exact protocol/port, activity, stop conditions, and evidence requirements. Coordinate any active testing with the responsible team/SOC.
+
+Example setup validation:
 
 ```powershell
-Set-Location '.\generic'
-.\Start-ArtexWebAssessment-v1.1.0.ps1 `
-    -Domain 'https://app.example.test'
+.\Check-ArtexSetup.ps1 -RepositoryPath 'C:\Tools\ARTEX' -SkipGitUpdate -SkipBuild
+.\Start-ArtexAssessment.ps1 -PreflightOnly
 ```
 
-Use the baseline profile or a different campaign-data directory:
+#### Parameters and limits (v3.1.0)
+
+| Parameter | Meaning | Default / allowed values |
+|---|---|---|
+| `-PreflightOnly` | Checks ARTEX health, login, and read-only task-list API; creates no task. | Default mode when no action switch is supplied. |
+| `-Start` | Creates an assessment task from the prompt; ARTEX begins its asynchronous workflow. | Requires `-Domain` and `-PromptFilepath`. |
+| `-Status` | Reconnects to an existing task for monitoring and evidence export; does **not** create another task. | Requires `-TaskId`. |
+| `-TaskId` | ARTEX task identifier for `-Status`. | Integer **1 to 2,147,483,647**. |
+| `-Domain` | Target hostname or URI (e.g. `https://example.org`, `ssh://ssh.example.org:22`). | Required with `-Start`; must also appear in prompt. |
+| `-PromptFilepath` | Local path to a complete assessment prompt `.txt`. | Required with `-Start`. |
+| `-RepositoryPath` | Local ARTEX source directory used for readiness validation. | `C:\Tools\ARTEX`. |
+| `-ArtexUrl` | Local ARTEX API address. | `http://127.0.0.1:8787`; this version accepts only local HTTP endpoints. |
+| `-CampaignOutputFolder` | Parent folder for timestamped campaign evidence. `-CampaignRoot` remains an alias. | `C:\Tools\ARTEX-Campaigns`. |
+| `-Profile` | Campaign metadata/name label, **not** a built-in assessment template. | `Custom`; 1–50 characters, beginning with a letter; letters, digits, `_`, `-`. |
+| `-PollSeconds` | Interval between status requests. | Default **15**; minimum **10**, maximum **3,600** seconds. |
+| `-MaxMonitorMinutes` | How long the PowerShell process waits for terminal task status. | Default **30**; minimum **1**, maximum **720 minutes (12 hours)**. |
+| `-TaskTimeoutSeconds` | ARTEX execution time limit **at task creation**. | Default **1,800**; minimum **600**, maximum **86,400 seconds (24 hours)**. Applies to `-Start`, not `-Status`. |
+| `-Username` | ARTEX account used for API login. | `ARTEX`. |
+| `-NoMonitor` | Skip waiting for task completion; export the currently available snapshot. | Off by default. |
+
+**Two independent time limits:** `-MaxMonitorMinutes` stops only the CLI watcher; ARTEX may continue running. `-TaskTimeoutSeconds` is sent when the task is created and can terminate the ARTEX task. Omitting either parameter uses its default; `999999` is not accepted. There is no unlimited-wait mode in v3.1.0. To resume monitoring, use `-Status` with the existing task ID rather than launching another `-Start`.
+
+#### Usage
+
+From the `generic` directory, validate without creating a task:
 
 ```powershell
-.\Start-ArtexWebAssessment-v1.1.0.ps1 `
-    -Domain 'https://app.example.test' `
-    -Profile Baseline `
-    -CampaignRoot 'C:\SecurityTesting\ARTEX-Campaigns'
+.\Start-ArtexAssessment.ps1 -PreflightOnly
 ```
 
-Supply only the HTTPS origin, without credentials, query parameters, fragments, or an application path. Authentication, when required, is established through the normal browser workflow.
+Start a controlled HTTPS assessment with the **maximum supported** execution and monitoring limits (use smaller limits for brief tests):
+
+```powershell
+.\Start-ArtexAssessment.ps1 `
+    -Start `
+    -Domain 'https://example.org' `
+    -PromptFilepath 'C:\SecurityTesting\Prompts\Cloudflare-AOF.txt' `
+    -Profile CloudflareDetection `
+    -CampaignOutputFolder 'C:\SecurityTesting\ARTEX-Campaigns' `
+    -MaxMonitorMinutes 720 `
+    -TaskTimeoutSeconds 86400
+```
+
+Start a narrowly scoped SSH assessment:
+
+```powershell
+.\Start-ArtexAssessment.ps1 `
+    -Start `
+    -Domain 'ssh://ssh.example.org:22' `
+    -PromptFilepath 'C:\SecurityTesting\Prompts\SSH-AOF.txt' `
+    -Profile SSHDetection `
+    -CampaignOutputFolder 'C:\SecurityTesting\ARTEX-Campaigns'
+```
+
+**Resume monitoring an existing task** (example task ID `4`; no new task is created):
+
+```powershell
+.\Start-ArtexAssessment.ps1 `
+    -Status `
+    -TaskId 4 `
+    -CampaignOutputFolder 'C:\SecurityTesting\ARTEX-Campaigns' `
+    -MaxMonitorMinutes 30
+```
+
+#### Approval gates and operator interaction
+
+The launcher explicitly creates tasks with **target gate enabled** (`target_gate=true`) and **Turbo disabled** (`turbo=false`). ARTEX may still pause to request approval for a target or intercepted command. **The operator must review and approve or deny these requests in the ARTEX web GUI** at the local `-ArtexUrl`; the PowerShell launcher does not auto-approve or bypass them. A running or waiting task may therefore require GUI interaction even though task creation and monitoring are CLI-driven. Approval controls, target scope, and worker isolation are distinct from the prompt's natural-language instructions.
+
+#### Output and limitations
+
+Each run creates a timestamped campaign directory beneath `-CampaignOutputFolder` containing the prompt copy (on `-Start`), campaign/task metadata, available task/goal/scope/coverage/egress JSON snapshots, `task-progress.jsonl` when monitoring, and `execution-summary.json`. Some optional endpoints may return errors; the script reports those as unavailable. **Full findings exports, worker transcripts, and raw network/HTTP evidence are not yet implemented by this launcher.** A `done` status is not proof that requests reached the target; correlate ARTEX tool/traffic evidence with independent defensive logs. Keep the resulting files private when they contain internal targets or assessment details.
 
 ### `Test-Feeds3.ps1`
 
