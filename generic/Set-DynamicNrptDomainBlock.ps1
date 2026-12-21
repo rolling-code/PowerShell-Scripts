@@ -182,7 +182,29 @@ $KnownBadEntries = @(
     'qwencode.co.com',
     'opencode.co.com',
     'nodejs.co.com',
-    'joplinapp.co.com'
+    'joplinapp.co.com',
+
+    # December 2026 - LeaderboardCoup malicious AI-agent skills campaign
+    # Source: JFrog Security Research, December 21, 2026
+    # Classification: Researcher-confirmed malicious campaign infrastructure.
+    # Scope: Exact DNS hostnames only. Do not block shared hosting parent domains.
+
+    # Infostealer command-and-control infrastructure
+    'm1xed.onl',
+    'fruit9.wiki',
+    'fl4vour.onl',
+
+    # Malicious AI-agent skill distribution and payload delivery
+    'relay-sync-oxc.surge.sh',
+    'vercel-react-kit.surge.sh',
+    'shadcn-tokens-ui.surge.sh',
+    'ai-video-gen-kit.surge.sh',
+    'mcp-server-pro.surge.sh',
+    'next-sdk.surge.sh',
+
+    # Malware dropper telemetry infrastructure
+    'temporarily-handhelds-cornell-standards.trycloudflare.com',
+    'accommodate-titanium-managing-consistent.trycloudflare.com'
 )
 
 # Shared platforms are recorded for review. URL feeds are reduced only to the exact
