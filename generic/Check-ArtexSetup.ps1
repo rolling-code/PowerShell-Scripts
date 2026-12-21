@@ -7,7 +7,7 @@ versions and installation guidance when a prerequisite is unavailable, optionall
 into the configured repository path, writes the local ARTEX configuration, starts the Docker
 Compose deployment, and reports repository, model, container, and listener versions/status.
 Safe to rerun when ARTEX is already cloned and running.
-Version: 1.1.0
+Version: 1.2.1
 #>
 [CmdletBinding()]
 param(
@@ -87,7 +87,7 @@ function New-RandomSecret {
     finally {
         $rng.Dispose()
     }
-    return [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B').TrimEnd('=')
+    return [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
 }
 
 function Stop-NotReady {
@@ -104,7 +104,7 @@ function Stop-NotReady {
 }
 
 Write-Host ''
-Write-Host 'ARTEX local setup and readiness check v1.1.0' -ForegroundColor White
+Write-Host 'ARTEX local setup and readiness check v1.2.1' -ForegroundColor White
 Write-Host "Expected ARTEX repository location: $RepositoryPath" -ForegroundColor Gray
 Write-Host "ARTEX repository source: $RepositoryUrl" -ForegroundColor Gray
 Write-Host "Requested branch: $Branch" -ForegroundColor Gray
@@ -256,36 +256,102 @@ try {
     $commitDate = ((Invoke-Native -Command 'git' -Arguments @('show', '-s', '--format=%cI', 'HEAD') -Capture) -join '').Trim()
     Write-Pass "ARTEX source ready; commit=$commit; commit date=$commitDate"
 
+    # Maintain .env without overwriting unrelated settings, API keys, or existing secrets.
     $envPath = Join-Path $RepositoryPath '.env'
-    $password = $null
-    if (Test-Path -LiteralPath $envPath -PathType Leaf) {
-        $passwordLine = Get-Content -LiteralPath $envPath | Where-Object { $_ -match '^POSTGRES_PASSWORD=' } | Select-Object -First 1
-        if ($passwordLine) {
-            $password = ($passwordLine -split '=', 2)[1]
-        }
+    Write-Step "Checking persistent ARTEX configuration at $envPath"
+    $envText = if (Test-Path -LiteralPath $envPath -PathType Leaf) {
+        [IO.File]::ReadAllText($envPath)
+    } else { '' }
+
+    # Compose interpolation can also read process environment variables. Do not allow
+    # stale/empty session values to override the persistent secrets in .env.
+    $settings = [ordered]@{
+        'ARTEX_BIND_ADDR'          = '127.0.0.1'
+        'ARTEX_TRUSTED_PROXIES'    = ''
+        'POSTGRES_USER'           = 'artex'
+        'POSTGRES_DB'             = 'artex'
+        'ARTEX_LLM_PROVIDER'      = 'ollama'
+        'ARTEX_LLM_MODEL'         = $OllamaModel
+        'ARTEX_LLM_BASE_URL'      = $OllamaContainerBaseUrl
+        'ARTEX_LLM_PROXY'         = ''
+        'ARTEX_UNTRUSTED_BOUNDARY'= '1'
+        'ARTEX_UPDATE_CHECK'      = '0'
     }
+    $lines = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrEmpty($envText)) {
+        foreach ($line in ($envText -split "`r?`n")) { $lines.Add($line) }
+    }
+    function Get-EnvValue {
+        param([string] $Key)
+        $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+        foreach ($line in $lines) {
+            if ($line -match $pattern) {
+                return (($line -split '=', 2)[1]).Trim().Trim('"', "'")
+            }
+        }
+        return ''
+    }
+    function Set-EnvValue {
+        param([string] $Key, [string] $Value)
+        $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+        $found = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match $pattern) {
+                if (-not $found) {
+                    $lines[$i] = "$Key=$Value"
+                    $found = $true
+                } else {
+                    # Avoid ambiguous duplicate definitions in Compose.
+                    $lines.RemoveAt($i)
+                    $i--
+                }
+            }
+        }
+        if (-not $found) { $lines.Add("$Key=$Value") }
+    }
+
+    $password = Get-EnvValue 'POSTGRES_PASSWORD'
     if ([string]::IsNullOrWhiteSpace($password) -or $password -eq 'change-me-please') {
         $password = New-RandomSecret
+        Set-EnvValue 'POSTGRES_PASSWORD' $password
+        Write-Pass 'Generated and persisted a PostgreSQL password (value hidden)'
+    } else {
+        Write-Pass 'Preserved existing PostgreSQL password (value hidden)'
     }
 
-    $envContent = @"
-ARTEX_BIND_ADDR=127.0.0.1
-ARTEX_TRUSTED_PROXIES=
-POSTGRES_USER=artex
-POSTGRES_PASSWORD=$password
-POSTGRES_DB=artex
-ANTHROPIC_API_KEY=
-OPENAI_API_KEY=
-ARTEX_LLM_PROVIDER=ollama
-ARTEX_LLM_MODEL=$OllamaModel
-ARTEX_LLM_BASE_URL=$OllamaContainerBaseUrl
-ARTEX_LLM_PROXY=
-ARTEX_UNTRUSTED_BOUNDARY=1
-ARTEX_UPDATE_CHECK=0
-"@
-    [IO.File]::WriteAllText($envPath, ($envContent -replace "`r`n", "`n"), [Text.UTF8Encoding]::new($false))
-    Write-Pass "ARTEX configuration ready at $envPath; provider=ollama; model=$OllamaModel"
+    $runnerToken = Get-EnvValue 'ARTEX_RUNNER_TOKEN'
+    if ([string]::IsNullOrWhiteSpace($runnerToken) -or
+        $runnerToken -match '^(change-me|replace-me|your-token|<.*>)$' -or
+        $runnerToken -match '^\$\{?.+\}?$') {
+        $runnerToken = New-RandomSecret
+        Set-EnvValue 'ARTEX_RUNNER_TOKEN' $runnerToken
+        Write-Pass 'Generated and persisted ARTEX runner token (value hidden)'
+    } else {
+        Write-Pass 'Preserved existing ARTEX runner token (value hidden)'
+    }
 
+    # Only manage settings owned by this setup script; preserve everything else.
+    foreach ($key in $settings.Keys) {
+        Set-EnvValue -Key $key -Value ([string]$settings[$key])
+    }
+    $newEnvText = (($lines -join "`n").TrimEnd([char[]]"`r`n") + "`n")
+    if ($newEnvText -ne ($envText -replace "`r`n", "`n")) {
+        [IO.File]::WriteAllText($envPath, $newEnvText, [Text.UTF8Encoding]::new($false))
+        Write-Pass 'Updated .env without replacing unrelated settings'
+    } else {
+        Write-Pass 'Existing .env is already current; no rewrite needed'
+    }
+
+    # A process variable overrides .env during Compose interpolation. Use the
+    # validated persistent values for this invocation and restore afterward.
+    $oldRunnerToken = [Environment]::GetEnvironmentVariable('ARTEX_RUNNER_TOKEN', 'Process')
+    $oldPostgresPassword = [Environment]::GetEnvironmentVariable('POSTGRES_PASSWORD', 'Process')
+    try {
+        $env:ARTEX_RUNNER_TOKEN = $runnerToken
+        $env:POSTGRES_PASSWORD = $password
+        Write-Step 'Validating Docker Compose configuration before building'
+        Invoke-Native -Command 'docker' -Arguments @('compose', '--env-file', $envPath, 'config', '--quiet')
+        Write-Pass "ARTEX configuration validated; provider=ollama; model=$OllamaModel"
     if (-not $SkipBuild) {
         Write-Step "Building ARTEX commit $commit with Docker $dockerServerVersion"
         Invoke-Native -Command 'docker' -Arguments @('compose', 'build', '--pull')
@@ -331,7 +397,7 @@ ARTEX_UPDATE_CHECK=0
     Write-Pass "ARTEX is ready at $ArtexUrl"
     Write-Host ''
     Write-Host 'Version summary' -ForegroundColor White
-    Write-Host "  Setup script: 1.1.0" -ForegroundColor Gray
+    Write-Host "  Setup script: 1.2.1" -ForegroundColor Gray
     Write-Host "  Git: $gitVersionExisting" -ForegroundColor Gray
     Write-Host "  Docker client: $dockerClientVersion" -ForegroundColor Gray
     Write-Host "  Docker server: $dockerServerVersion" -ForegroundColor Gray
@@ -346,6 +412,11 @@ ARTEX_UPDATE_CHECK=0
 
     if ($OpenBrowser) {
         Start-Process $ArtexUrl
+    }
+    }
+    finally {
+        [Environment]::SetEnvironmentVariable('ARTEX_RUNNER_TOKEN', $oldRunnerToken, 'Process')
+        [Environment]::SetEnvironmentVariable('POSTGRES_PASSWORD', $oldPostgresPassword, 'Process')
     }
 }
 finally {
