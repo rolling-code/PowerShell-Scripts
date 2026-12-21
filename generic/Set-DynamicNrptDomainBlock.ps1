@@ -61,6 +61,8 @@ $AllowedDomains = @(
     'docs.google.com',
     'drive.google.com',
     'accounts.google.com',
+    # Ivanti official support and community portal
+    'hub.ivanti.com',
     'ivanticloud.com',
     'fortra.com'
 )
