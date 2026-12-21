@@ -1,424 +1,197 @@
 <#
 .SYNOPSIS
-Checks prerequisites and prepares or starts a local ARTEX deployment backed by Ollama.
+Checks and starts local ARTEX on Docker Desktop with Ollama.
 .DESCRIPTION
-Performs a clear, non-debugging readiness check for Docker Desktop and Ollama, reports exact
-versions and installation guidance when a prerequisite is unavailable, optionally clones ARTEX
-into the configured repository path, writes the local ARTEX configuration, starts the Docker
-Compose deployment, and reports repository, model, container, and listener versions/status.
-Safe to rerun when ARTEX is already cloned and running.
-Version: 1.2.1
+Version 1.4.2. Preserves existing .env and PostgreSQL data. Generates missing
+secrets, validates TCP authentication (not trusted localhost authentication),
+uses the Docker Desktop isolation overlay, builds all four required images,
+reconciles Compose containers, and verifies /api/health. The optional
+-ResetPostgresPassword rotates the database role password only when explicitly
+requested, and synchronizes .env after successful TCP verification.
+.EXAMPLE
+.\Check-ArtexSetup.ps1 -RepositoryPath C:\Tools\ARTEX -SkipGitUpdate -SkipBuild -OpenBrowser
+.EXAMPLE
+.\Check-ArtexSetup.ps1 -ResetPostgresPassword -SkipBuild -SkipGitUpdate -ForceRecreate
 #>
 [CmdletBinding()]
 param(
-    [Parameter()]
-    [string] $RepositoryPath = 'C:\Tools\ARTEX',
-
-    [Parameter()]
-    [string] $RepositoryUrl = 'https://github.com/BaaRai/ARTEX.git',
-
-    [Parameter()]
-    [string] $Branch = 'main',
-
-    [Parameter()]
-    [string] $OllamaModel = 'hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M',
-
-    [Parameter()]
-    [string] $OllamaHostUrl = 'http://127.0.0.1:11434',
-
-    [Parameter()]
-    [string] $OllamaContainerBaseUrl = 'http://host.docker.internal:11434/v1',
-
-    [Parameter()]
-    [string] $ArtexUrl = 'http://127.0.0.1:8787',
-
-    [Parameter()]
-    [switch] $SkipGitUpdate,
-
-    [Parameter()]
-    [switch] $SkipBuild,
-
-    [Parameter()]
-    [switch] $OpenBrowser,
-
-    [Parameter()]
-    [switch] $ConfirmClone
+ [string]$RepositoryPath='C:\Tools\ARTEX',
+ [string]$RepositoryUrl='https://github.com/BaaRai/ARTEX.git',
+ [string]$Branch='main',
+ [string]$OllamaModel='hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M',
+ [string]$OllamaHostUrl='http://127.0.0.1:11434',
+ [string]$OllamaContainerBaseUrl='http://host.docker.internal:11434/v1',
+ [string]$ArtexUrl='http://127.0.0.1:8787',
+ [switch]$SkipGitUpdate,
+ [switch]$SkipBuild,
+ [switch]$OpenBrowser,
+ [switch]$ConfirmClone,
+ [switch]$ForceRecreate,
+ [switch]$ResetPostgresPassword
 )
-
 Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
-$DockerInstallUrl = 'https://docs.docker.com/desktop/setup/install/windows-install/'
-$OllamaInstallUrl = 'https://ollama.com/download/windows'
-$GitInstallUrl = 'https://git-scm.com/install/windows'
-
-function Write-Step { param([string] $Message) Write-Host "[*] $Message" -ForegroundColor Cyan }
-function Write-Pass { param([string] $Message) Write-Host "[+] $Message" -ForegroundColor Green }
-function Write-WarnText { param([string] $Message) Write-Host "[!] $Message" -ForegroundColor Yellow }
-function Write-Fail { param([string] $Message) Write-Host "[-] $Message" -ForegroundColor Red }
-
-function Invoke-Native {
-    param(
-        [Parameter(Mandatory)][string] $Command,
-        [Parameter(Mandatory)][string[]] $Arguments,
-        [switch] $Capture
-    )
-
-    if ($Capture) {
-        $output = @(& $Command @Arguments 2>&1)
-        if ($LASTEXITCODE -ne 0) {
-            throw "$Command $($Arguments -join ' ') failed:`n$($output -join "`n")"
-        }
-        return $output
-    }
-
-    & $Command @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Command $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
-    }
+$ErrorActionPreference='Stop'
+function Step([string]$m){Write-Host "[*] $m" -ForegroundColor Cyan}
+function Pass([string]$m){Write-Host "[+] $m" -ForegroundColor Green}
+function Secret {
+ $b=New-Object byte[] 32
+ $r=[Security.Cryptography.RandomNumberGenerator]::Create()
+ try{$r.GetBytes($b)}finally{$r.Dispose()}
+ return [BitConverter]::ToString($b).Replace('-','').ToLowerInvariant()
+}
+function Native([string[]]$a) {
+ & docker @a
+ if($LASTEXITCODE -ne 0){throw "Docker command failed (exit $LASTEXITCODE): $($a -join ' ')"}
+}
+function EnvGet([string]$key){
+ foreach($line in $script:envLines){if($line -match ('^\s*'+[regex]::Escape($key)+'\s*=')){
+  return (($line -split '=',2)[1]).Trim().Trim('"',"'")
+ }}
+ return ''
+}
+function EnvSet([string]$key,[string]$value){
+ $found=$false
+ for($i=0;$i -lt $script:envLines.Count;$i++){
+  if($script:envLines[$i] -match ('^\s*'+[regex]::Escape($key)+'\s*=')){
+   if(-not $found){$script:envLines[$i]="$key=$value";$found=$true}
+   else{$script:envLines.RemoveAt($i);$i--}
+  }
+ }
+ if(-not $found){$script:envLines.Add("$key=$value")}
+}
+function DbIp {
+ $ip=(& docker inspect artex-postgres-1 --format '{{with index .NetworkSettings.Networks "artex_default"}}{{.IPAddress}}{{end}}' 2>$null | Out-String).Trim()
+ if($LASTEXITCODE -ne 0 -or $ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$'){throw 'Cannot determine PostgreSQL Docker-network IPv4 address.'}
+ return $ip
+}
+function DbCheck([string]$password) {
+ $ip=DbIp
+ # Match the independently verified psql command, including the Docker-network
+ # address. Do not mistake trusted loopback authentication for a password check.
+ # Docker -e passes the secret to a short-lived process; no value is printed.
+ $out=@(& docker exec -e "PGPASSWORD=$password" artex-postgres-1 psql -X -w -h $ip -p 5432 -U artex -d artex -tAc 'SELECT current_user;' 2>&1)
+ $code=$LASTEXITCODE
+ if($code -ne 0){
+  $message=($out -join ' ')
+  if($message -match 'password authentication failed') { Write-Host '[!] PostgreSQL rejected the supplied password over TCP.' -ForegroundColor Yellow }
+  else { Write-Host '[!] PostgreSQL TCP check failed for a reason other than confirmed password rejection.' -ForegroundColor Yellow }
+  return $false
+ }
+ return (($out -join '').Trim() -eq 'artex')
 }
 
-function New-RandomSecret {
-    $bytes = New-Object byte[] 32
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try {
-        $rng.GetBytes($bytes)
-    }
-    finally {
-        $rng.Dispose()
-    }
-    return [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+Write-Host 'ARTEX local setup and readiness check v1.4.2' -ForegroundColor White
+Step 'Checking Docker, Git and Ollama prerequisites'
+foreach($cmd in @('docker','git','ollama')){if(-not(Get-Command $cmd -ErrorAction SilentlyContinue)){throw "Missing prerequisite: $cmd"}}
+Native @('version','--format','{{.Server.Version}}')
+$context=(& docker context show | Out-String).Trim()
+$tags=Invoke-RestMethod -Uri ($OllamaHostUrl.TrimEnd('/')+'/api/tags') -TimeoutSec 15
+if($OllamaModel -notin @($tags.models | ForEach-Object {$_.name})){throw "Ollama model not installed: $OllamaModel"}
+Pass "Ollama model ready: $OllamaModel"
+if(-not(Test-Path -LiteralPath $RepositoryPath -PathType Container)){
+ if(-not $ConfirmClone){throw "ARTEX checkout missing: $RepositoryPath. Re-run with -ConfirmClone to clone."}
+ Step 'Cloning ARTEX'
+ & git clone --branch $Branch --single-branch $RepositoryUrl $RepositoryPath
+ if($LASTEXITCODE -ne 0){throw 'Git clone failed'}
 }
-
-function Stop-NotReady {
-    param(
-        [Parameter(Mandatory)][string] $Component,
-        [Parameter(Mandatory)][string] $Reason,
-        [Parameter(Mandatory)][string] $InstallUrl
-    )
-
-    Write-Fail "$Component is not ready."
-    Write-Host "Reason: $Reason" -ForegroundColor Yellow
-    Write-Host "Install or repair $Component using: $InstallUrl" -ForegroundColor Yellow
-    throw "$Component readiness check failed. No debugging or automatic prerequisite installation was attempted."
-}
-
-Write-Host ''
-Write-Host 'ARTEX local setup and readiness check v1.2.1' -ForegroundColor White
-Write-Host "Expected ARTEX repository location: $RepositoryPath" -ForegroundColor Gray
-Write-Host "ARTEX repository source: $RepositoryUrl" -ForegroundColor Gray
-Write-Host "Requested branch: $Branch" -ForegroundColor Gray
-Write-Host "Requested Ollama model: $OllamaModel" -ForegroundColor Gray
-Write-Host ''
-
-Write-Step 'Checking whether Docker is installed via Get-Command docker'
-$dockerCommand = Get-Command docker -ErrorAction SilentlyContinue
-if (-not $dockerCommand) {
-    Stop-NotReady -Component 'Docker Desktop' -Reason 'The docker command was not found in PATH.' -InstallUrl $DockerInstallUrl
-}
-
-$dockerClientVersion = (& docker version --format '{{.Client.Version}}' 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dockerClientVersion)) {
-    Stop-NotReady -Component 'Docker Desktop' -Reason 'The Docker CLI is installed, but its client version could not be read.' -InstallUrl $DockerInstallUrl
-}
-Write-Pass "Docker CLI found at $($dockerCommand.Source); client version=$dockerClientVersion"
-
-Write-Step 'Checking whether the Docker Linux engine is running via docker version'
-$dockerServerVersion = (& docker version --format '{{.Server.Version}}' 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dockerServerVersion)) {
-    Stop-NotReady -Component 'Docker Desktop' -Reason 'The Docker CLI is installed, but the Docker engine is not responding. Start Docker Desktop and wait until the engine reports ready.' -InstallUrl $DockerInstallUrl
-}
-
-$dockerContext = (& docker context show 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dockerContext)) {
-    Stop-NotReady -Component 'Docker Desktop' -Reason 'Docker is responding, but the active context could not be determined.' -InstallUrl $DockerInstallUrl
-}
-
-$dockerComposeVersion = (& docker compose version --short 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dockerComposeVersion)) {
-    Stop-NotReady -Component 'Docker Compose' -Reason 'docker compose is unavailable even though Docker is installed.' -InstallUrl $DockerInstallUrl
-}
-Write-Pass "Docker ready; server=$dockerServerVersion; context=$dockerContext; compose=$dockerComposeVersion"
-
-Write-Step 'Checking whether Ollama is installed via Get-Command ollama'
-$ollamaCommand = Get-Command ollama -ErrorAction SilentlyContinue
-if (-not $ollamaCommand) {
-    Stop-NotReady -Component 'Ollama' -Reason 'The ollama command was not found in PATH.' -InstallUrl $OllamaInstallUrl
-}
-
-$ollamaVersion = (& ollama --version 2>&1 | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($ollamaVersion)) {
-    Stop-NotReady -Component 'Ollama' -Reason 'The Ollama executable exists, but its version could not be read.' -InstallUrl $OllamaInstallUrl
-}
-Write-Pass "Ollama found at $($ollamaCommand.Source); version=$ollamaVersion"
-
-Write-Step "Checking whether the Ollama API is ready at $OllamaHostUrl"
-try {
-    $tags = Invoke-RestMethod -Method Get -Uri "$OllamaHostUrl/api/tags" -TimeoutSec 15
-}
-catch {
-    Stop-NotReady -Component 'Ollama' -Reason "The Ollama API is not responding at $OllamaHostUrl. Start Ollama and retry. $($_.Exception.Message)" -InstallUrl $OllamaInstallUrl
-}
-
-$availableModels = @($tags.models | ForEach-Object { [string] $_.name })
-if ($OllamaModel -notin $availableModels) {
-    Write-Fail "The requested model is not installed: $OllamaModel"
-    Write-Host "Installed models: $($availableModels -join ', ')" -ForegroundColor Yellow
-    Write-Host "Install it with: ollama pull `"$OllamaModel`"" -ForegroundColor Yellow
-    throw 'Ollama is running, but the requested LLM is not ready.'
-}
-Write-Pass "Ollama API ready; selected LLM=$OllamaModel"
-
-if (-not (Test-Path -LiteralPath $RepositoryPath -PathType Container)) {
-    Write-WarnText "ARTEX is not present at the expected hard-coded default location: $RepositoryPath"
-    Write-Host "ARTEX will be installed there using git clone from $RepositoryUrl." -ForegroundColor Yellow
-
-    $cloneApproved = $ConfirmClone.IsPresent
-    if (-not $cloneApproved) {
-        $answer = Read-Host "Clone ARTEX into '$RepositoryPath'? [Y]es or [N]o"
-        $cloneApproved = $answer -match '^(?i:y|yes)$'
-    }
-
-    if (-not $cloneApproved) {
-        throw 'ARTEX clone was declined. No repository changes were made.'
-    }
-
-    Write-Step 'Checking whether Git is installed because cloning is required'
-    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
-    if (-not $gitCommand) {
-        Write-Fail 'Git is required only because ARTEX is not yet cloned.'
-        Write-Host "Install Git for Windows using: $GitInstallUrl" -ForegroundColor Yellow
-        throw 'Git is unavailable; ARTEX could not be cloned.'
-    }
-
-    $gitVersion = (& git --version 2>&1 | Out-String).Trim()
-    Write-Pass "Git ready at $($gitCommand.Source); version=$gitVersion"
-    Write-Step "Installing ARTEX at $RepositoryPath via git clone"
-
-    $parent = Split-Path -Parent $RepositoryPath
-    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
-        New-Item -ItemType Directory -Path $parent -Force | Out-Null
-    }
-    Invoke-Native -Command 'git' -Arguments @('clone', '--branch', $Branch, '--single-branch', $RepositoryUrl, $RepositoryPath)
-}
-else {
-    Write-Pass "Existing ARTEX directory detected at $RepositoryPath; git clone is not required"
-}
-
-if (-not (Test-Path -LiteralPath (Join-Path $RepositoryPath '.git') -PathType Container)) {
-    throw "The expected path exists but is not a Git repository: $RepositoryPath"
-}
-
-$gitCommandExisting = Get-Command git -ErrorAction SilentlyContinue
-if (-not $gitCommandExisting) {
-    Write-Fail 'Git is required to identify and optionally update the existing ARTEX repository.'
-    Write-Host "Install Git for Windows using: $GitInstallUrl" -ForegroundColor Yellow
-    throw 'Git is unavailable.'
-}
-$gitVersionExisting = (& git --version 2>&1 | Out-String).Trim()
-Write-Pass "Using Git version: $gitVersionExisting"
-
 Push-Location $RepositoryPath
+$previousPassword=[Environment]::GetEnvironmentVariable('POSTGRES_PASSWORD','Process')
+$previousToken=[Environment]::GetEnvironmentVariable('ARTEX_RUNNER_TOKEN','Process')
 try {
-    foreach ($requiredFile in @('docker-compose.yml', 'Dockerfile', '.env.example')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $RepositoryPath $requiredFile) -PathType Leaf)) {
-            throw "Required ARTEX repository file is missing: $requiredFile"
-        }
-    }
-
-    $origin = ((Invoke-Native -Command 'git' -Arguments @('remote', 'get-url', 'origin') -Capture) -join '').Trim()
-    $currentBranch = ((Invoke-Native -Command 'git' -Arguments @('branch', '--show-current') -Capture) -join '').Trim()
-    $workingTree = @(Invoke-Native -Command 'git' -Arguments @('status', '--porcelain=v1') -Capture)
-
-    Write-Pass "ARTEX repository origin=$origin"
-    Write-Pass "ARTEX repository branch=$currentBranch"
-
-    if ($origin -ne $RepositoryUrl) {
-        throw "Unexpected ARTEX origin. Expected '$RepositoryUrl'; found '$origin'."
-    }
-    if ($currentBranch -ne $Branch) {
-        throw "Unexpected ARTEX branch. Expected '$Branch'; found '$currentBranch'."
-    }
-
-    if ($workingTree.Count -gt 0) {
-        Write-WarnText 'ARTEX working tree contains local changes; automatic update will be skipped.'
-    }
-    elseif (-not $SkipGitUpdate) {
-        Write-Step 'Updating the existing ARTEX repository using fast-forward only'
-        Invoke-Native -Command 'git' -Arguments @('fetch', '--prune', 'origin')
-        Invoke-Native -Command 'git' -Arguments @('pull', '--ff-only', 'origin', $Branch)
-    }
-    else {
-        Write-Step 'Skipping ARTEX repository update because -SkipGitUpdate was specified'
-    }
-
-    $commit = ((Invoke-Native -Command 'git' -Arguments @('rev-parse', 'HEAD') -Capture) -join '').Trim()
-    $commitDate = ((Invoke-Native -Command 'git' -Arguments @('show', '-s', '--format=%cI', 'HEAD') -Capture) -join '').Trim()
-    Write-Pass "ARTEX source ready; commit=$commit; commit date=$commitDate"
-
-    # Maintain .env without overwriting unrelated settings, API keys, or existing secrets.
-    $envPath = Join-Path $RepositoryPath '.env'
-    Write-Step "Checking persistent ARTEX configuration at $envPath"
-    $envText = if (Test-Path -LiteralPath $envPath -PathType Leaf) {
-        [IO.File]::ReadAllText($envPath)
-    } else { '' }
-
-    # Compose interpolation can also read process environment variables. Do not allow
-    # stale/empty session values to override the persistent secrets in .env.
-    $settings = [ordered]@{
-        'ARTEX_BIND_ADDR'          = '127.0.0.1'
-        'ARTEX_TRUSTED_PROXIES'    = ''
-        'POSTGRES_USER'           = 'artex'
-        'POSTGRES_DB'             = 'artex'
-        'ARTEX_LLM_PROVIDER'      = 'ollama'
-        'ARTEX_LLM_MODEL'         = $OllamaModel
-        'ARTEX_LLM_BASE_URL'      = $OllamaContainerBaseUrl
-        'ARTEX_LLM_PROXY'         = ''
-        'ARTEX_UNTRUSTED_BOUNDARY'= '1'
-        'ARTEX_UPDATE_CHECK'      = '0'
-    }
-    $lines = [System.Collections.Generic.List[string]]::new()
-    if (-not [string]::IsNullOrEmpty($envText)) {
-        foreach ($line in ($envText -split "`r?`n")) { $lines.Add($line) }
-    }
-    function Get-EnvValue {
-        param([string] $Key)
-        $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
-        foreach ($line in $lines) {
-            if ($line -match $pattern) {
-                return (($line -split '=', 2)[1]).Trim().Trim('"', "'")
-            }
-        }
-        return ''
-    }
-    function Set-EnvValue {
-        param([string] $Key, [string] $Value)
-        $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
-        $found = $false
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match $pattern) {
-                if (-not $found) {
-                    $lines[$i] = "$Key=$Value"
-                    $found = $true
-                } else {
-                    # Avoid ambiguous duplicate definitions in Compose.
-                    $lines.RemoveAt($i)
-                    $i--
-                }
-            }
-        }
-        if (-not $found) { $lines.Add("$Key=$Value") }
-    }
-
-    $password = Get-EnvValue 'POSTGRES_PASSWORD'
-    if ([string]::IsNullOrWhiteSpace($password) -or $password -eq 'change-me-please') {
-        $password = New-RandomSecret
-        Set-EnvValue 'POSTGRES_PASSWORD' $password
-        Write-Pass 'Generated and persisted a PostgreSQL password (value hidden)'
-    } else {
-        Write-Pass 'Preserved existing PostgreSQL password (value hidden)'
-    }
-
-    $runnerToken = Get-EnvValue 'ARTEX_RUNNER_TOKEN'
-    if ([string]::IsNullOrWhiteSpace($runnerToken) -or
-        $runnerToken -match '^(change-me|replace-me|your-token|<.*>)$' -or
-        $runnerToken -match '^\$\{?.+\}?$') {
-        $runnerToken = New-RandomSecret
-        Set-EnvValue 'ARTEX_RUNNER_TOKEN' $runnerToken
-        Write-Pass 'Generated and persisted ARTEX runner token (value hidden)'
-    } else {
-        Write-Pass 'Preserved existing ARTEX runner token (value hidden)'
-    }
-
-    # Only manage settings owned by this setup script; preserve everything else.
-    foreach ($key in $settings.Keys) {
-        Set-EnvValue -Key $key -Value ([string]$settings[$key])
-    }
-    $newEnvText = (($lines -join "`n").TrimEnd([char[]]"`r`n") + "`n")
-    if ($newEnvText -ne ($envText -replace "`r`n", "`n")) {
-        [IO.File]::WriteAllText($envPath, $newEnvText, [Text.UTF8Encoding]::new($false))
-        Write-Pass 'Updated .env without replacing unrelated settings'
-    } else {
-        Write-Pass 'Existing .env is already current; no rewrite needed'
-    }
-
-    # A process variable overrides .env during Compose interpolation. Use the
-    # validated persistent values for this invocation and restore afterward.
-    $oldRunnerToken = [Environment]::GetEnvironmentVariable('ARTEX_RUNNER_TOKEN', 'Process')
-    $oldPostgresPassword = [Environment]::GetEnvironmentVariable('POSTGRES_PASSWORD', 'Process')
-    try {
-        $env:ARTEX_RUNNER_TOKEN = $runnerToken
-        $env:POSTGRES_PASSWORD = $password
-        Write-Step 'Validating Docker Compose configuration before building'
-        Invoke-Native -Command 'docker' -Arguments @('compose', '--env-file', $envPath, 'config', '--quiet')
-        Write-Pass "ARTEX configuration validated; provider=ollama; model=$OllamaModel"
-    if (-not $SkipBuild) {
-        Write-Step "Building ARTEX commit $commit with Docker $dockerServerVersion"
-        Invoke-Native -Command 'docker' -Arguments @('compose', 'build', '--pull')
-    }
-    else {
-        Write-Step 'Skipping image build because -SkipBuild was specified'
-    }
-
-    $runningServices = @(& docker compose ps --services --filter status=running 2>$null)
-    if ('artex' -in $runningServices -and 'postgres' -in $runningServices) {
-        Write-Pass 'ARTEX and PostgreSQL are already running; preserving the existing deployment'
-    }
-    else {
-        Write-Step 'Starting ARTEX and PostgreSQL with docker compose up -d'
-        Invoke-Native -Command 'docker' -Arguments @('compose', 'up', '-d')
-    }
-
-    Write-Step 'Checking ARTEX container and image versions'
-    Invoke-Native -Command 'docker' -Arguments @('compose', 'ps')
-    $composeImages = @(& docker compose images 2>&1)
-    if ($LASTEXITCODE -eq 0) {
-        $composeImages | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
-    }
-
-    Write-Step "Waiting for the ARTEX web interface at $ArtexUrl"
-    $ready = $false
-    foreach ($attempt in 1..36) {
-        try {
-            $response = Invoke-WebRequest -Uri $ArtexUrl -Method Get -TimeoutSec 5 -UseBasicParsing
-            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
-                $ready = $true
-                break
-            }
-        }
-        catch {
-            Start-Sleep -Seconds 5
-        }
-    }
-    if (-not $ready) {
-        throw "ARTEX did not become reachable at $ArtexUrl within three minutes. Review Docker Desktop and ARTEX container logs manually."
-    }
-
-    Write-Pass "ARTEX is ready at $ArtexUrl"
-    Write-Host ''
-    Write-Host 'Version summary' -ForegroundColor White
-    Write-Host "  Setup script: 1.2.1" -ForegroundColor Gray
-    Write-Host "  Git: $gitVersionExisting" -ForegroundColor Gray
-    Write-Host "  Docker client: $dockerClientVersion" -ForegroundColor Gray
-    Write-Host "  Docker server: $dockerServerVersion" -ForegroundColor Gray
-    Write-Host "  Docker Compose: $dockerComposeVersion" -ForegroundColor Gray
-    Write-Host "  Docker context: $dockerContext" -ForegroundColor Gray
-    Write-Host "  Ollama: $ollamaVersion" -ForegroundColor Gray
-    Write-Host "  Ollama model: $OllamaModel" -ForegroundColor Gray
-    Write-Host "  ARTEX repository: $RepositoryPath" -ForegroundColor Gray
-    Write-Host "  ARTEX branch: $currentBranch" -ForegroundColor Gray
-    Write-Host "  ARTEX commit: $commit" -ForegroundColor Gray
-    Write-Host "  ARTEX URL: $ArtexUrl" -ForegroundColor Gray
-
-    if ($OpenBrowser) {
-        Start-Process $ArtexUrl
-    }
-    }
-    finally {
-        [Environment]::SetEnvironmentVariable('ARTEX_RUNNER_TOKEN', $oldRunnerToken, 'Process')
-        [Environment]::SetEnvironmentVariable('POSTGRES_PASSWORD', $oldPostgresPassword, 'Process')
-    }
+ if(-not(Test-Path '.git') -or -not(Test-Path 'docker-compose.yml')){throw 'Invalid ARTEX checkout'}
+ $origin=(& git remote get-url origin | Out-String).Trim()
+ $current=(& git branch --show-current | Out-String).Trim()
+ if($origin -ne $RepositoryUrl -or $current -ne $Branch){throw 'Unexpected repository origin or branch'}
+ if(-not $SkipGitUpdate){
+  $dirty=@(& git status --porcelain)
+  if($dirty.Count -eq 0){& git pull --ff-only origin $Branch;if($LASTEXITCODE -ne 0){throw 'Git update failed'}}
+  else{Step 'Local repository changes detected; skipping Git update'}
+ }
+ $commit=(& git rev-parse --short HEAD | Out-String).Trim()
+ Pass "Repository ready: $commit"
+ $envPath=Join-Path $RepositoryPath '.env'
+ $oldText=if(Test-Path -LiteralPath $envPath){[IO.File]::ReadAllText($envPath)}else{''}
+ $script:envLines=[Collections.Generic.List[string]]::new()
+ if($oldText){foreach($line in ($oldText -split '\r?\n')){$script:envLines.Add($line)}}
+ $password=EnvGet 'POSTGRES_PASSWORD'
+ if([string]::IsNullOrWhiteSpace($password) -or $password -eq 'change-me-please'){$password=Secret;EnvSet 'POSTGRES_PASSWORD' $password;Pass 'Generated PostgreSQL password for new configuration'}
+ $token=EnvGet 'ARTEX_RUNNER_TOKEN'
+ if([string]::IsNullOrWhiteSpace($token)){$token=Secret;EnvSet 'ARTEX_RUNNER_TOKEN' $token;Pass 'Generated runner token'}
+ EnvSet 'ARTEX_BIND_ADDR' '127.0.0.1'
+ EnvSet 'ARTEX_LLM_PROVIDER' 'ollama'
+ EnvSet 'ARTEX_LLM_MODEL' $OllamaModel
+ EnvSet 'ARTEX_LLM_BASE_URL' $OllamaContainerBaseUrl
+ EnvSet 'ARTEX_UNTRUSTED_BOUNDARY' '1'
+ EnvSet 'ARTEX_UPDATE_CHECK' '0'
+ if($ResetPostgresPassword){
+  Step 'Explicit PostgreSQL password reset requested'
+  $running=(& docker inspect artex-postgres-1 --format '{{.State.Running}}' 2>$null | Out-String).Trim()
+  if($LASTEXITCODE -ne 0 -or $running -ne 'true'){throw 'PostgreSQL container must be running to rotate password'}
+  $newPassword=Secret
+  $sql="ALTER ROLE artex WITH PASSWORD '$newPassword';"
+  $null=@($sql | & docker exec -i artex-postgres-1 psql -X -q -v ON_ERROR_STOP=1 -U artex -d artex 2>&1)
+  if($LASTEXITCODE -ne 0){throw 'Database password rotation failed; .env not changed'}
+  if(-not(DbCheck $newPassword)){throw 'Password changed but TCP verification failed. Use local psql to recover.'}
+  $password=$newPassword
+  EnvSet 'POSTGRES_PASSWORD' $password
+  Pass 'Database password rotated and verified over TCP'
+ }
+ $newText=($script:envLines -join "`n").TrimEnd([char[]]"`r`n")+"`n"
+ if($newText -ne ($oldText -replace "`r`n","`n")){[IO.File]::WriteAllText($envPath,$newText,[Text.UTF8Encoding]::new($false));Pass '.env updated (secrets hidden)'}
+ $env:POSTGRES_PASSWORD=$password
+ $env:ARTEX_RUNNER_TOKEN=$token
+ $args=@('compose','--env-file',$envPath,'-f','docker-compose.yml')
+ if($context -eq 'desktop-linux'){
+  if(-not(Test-Path 'docker-compose.desktop.yml')){throw 'Missing Docker Desktop isolation overlay'}
+  $args+=@('-f','docker-compose.desktop.yml')
+  Pass 'Docker Desktop isolation overlay enabled'
+ }
+ Step 'Validating Compose configuration'
+ Native ($args+@('config','--quiet'))
+ $dbRunning=(& docker inspect artex-postgres-1 --format '{{.State.Running}}' 2>$null | Out-String).Trim()
+ if($LASTEXITCODE -eq 0 -and $dbRunning -eq 'true'){
+  Step 'Verifying PostgreSQL credentials over Docker TCP network'
+  if(-not(DbCheck $password)){throw 'PostgreSQL TCP validation failed. Confirm the credential independently before considering -ResetPostgresPassword.'}
+  Pass 'PostgreSQL TCP authentication succeeded'
+ }
+ if(-not $SkipBuild){
+  Step 'Building ARTEX and runner images'
+  Native ($args+@('build','artex','artex-runner'))
+  Step 'Building worker and egress proxy images'
+  Native ($args+@('--profile','build-only','build','artex-worker','artex-egress-proxy'))
+ }else{
+  foreach($image in @('artex:local','artex-runner:local','artex-worker:local','artex-egress-proxy:local')){
+   $null=& docker image inspect $image --format '{{.Id}}' 2>$null
+   if($LASTEXITCODE -ne 0){throw "Missing image $image; rerun without -SkipBuild"}
+  }
+ }
+ Step 'Starting or reconciling containers'
+ $up=$args+@('up','-d')
+ if($ForceRecreate){$up+='--force-recreate'}
+ Native $up
+ Native ($args+@('ps','-a'))
+ Step 'Checking ARTEX application health'
+ $healthy=$false
+ for($i=0;$i -lt 24;$i++){
+  try{
+   $response=Invoke-RestMethod -Uri ($ArtexUrl.TrimEnd('/')+'/api/health') -TimeoutSec 5
+   if($response.ok -eq $true){$healthy=$true;break}
+  }catch{}
+  Start-Sleep -Seconds 5
+ }
+ if(-not $healthy){
+  $logs=@(& docker logs --tail 40 artex-artex-1 2>&1)
+  $text=($logs -join "`n")
+  if($text -match 'password authentication failed|SQLSTATE 28P01'){throw 'ARTEX database authentication failed. No database data was deleted.'}
+  if($text -match 'isolation self-test failed'){throw 'ARTEX isolation failed; do not disable isolation.'}
+  throw 'ARTEX /api/health did not become ready; inspect docker logs artex-artex-1'
+ }
+ Pass "ARTEX healthy at $ArtexUrl"
+ Pass 'PostgreSQL credential, Docker isolation and HTTP health validated'
+ if($OpenBrowser){Start-Process $ArtexUrl}
 }
-finally {
-    Pop-Location
+finally{
+ [Environment]::SetEnvironmentVariable('POSTGRES_PASSWORD',$previousPassword,'Process')
+ [Environment]::SetEnvironmentVariable('ARTEX_RUNNER_TOKEN',$previousToken,'Process')
+ Pop-Location
 }
