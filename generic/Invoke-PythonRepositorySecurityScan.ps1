@@ -1,9 +1,9 @@
-﻿#requires -Version 7.2
+#requires -Version 7.2
 <##
 .SYNOPSIS
   Runs repeatable Python security and quality scans against one or more locally cloned repositories.
 .VERSION
-  1.1.1
+  1.2.0
 ##>
 [CmdletBinding()]
 param(
@@ -17,6 +17,14 @@ param(
 
     [string]$OutputDirectory,
 
+    # Per-rule/file timeout; Semgrep defaults to 5 seconds.
+    [ValidateRange(1,300)]
+    [int]$SemgrepTimeoutSeconds = 30,
+
+    # Preserve Semgrep's normal threshold for stopping slow files.
+    [ValidateRange(1,100)]
+    [int]$SemgrepTimeoutThreshold = 3,
+
     [switch]$SkipTests,
 
     [switch]$SkipArchive
@@ -25,7 +33,7 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Version = '1.1.1'
+$Version = '1.2.0'
 $ReadmePath = Join-Path $PSScriptRoot 'Invoke-PythonRepositorySecurityScan-README.txt'
 
 function Write-ToolBanner {
@@ -324,7 +332,7 @@ foreach ($RepositoryName in $Repository) {
             -LiteralPath (Join-Path $EvidencePath 'Repository-Metadata.json') `
             -Encoding utf8
 
-    Write-ScanMessage STEP 'Running Semgrep'
+    Write-ScanMessage STEP "Running Semgrep (timeout ${SemgrepTimeoutSeconds}s, threshold $SemgrepTimeoutThreshold)"
 
     $SemgrepJson = Join-Path $EvidencePath 'semgrep.json'
     $SemgrepResult = Invoke-NativeEvidenceCommand `
@@ -333,13 +341,32 @@ foreach ($RepositoryName in $Repository) {
         -ArgumentList @(
             'scan',
             '--config','auto',
+            '--timeout',([string]$SemgrepTimeoutSeconds),
+            '--timeout-threshold',([string]$SemgrepTimeoutThreshold),
             '--json',
             '--output',$SemgrepJson,
             $RepositoryPath
         ) `
         -ConsolePath (Join-Path $EvidencePath 'semgrep-console.txt')
 
-    Write-ScanMessage STEP 'Running Bandit'
+    if (Test-Path -LiteralPath $SemgrepJson) {
+        try {
+            $SemgrepCoverage = Get-Content -LiteralPath $SemgrepJson -Raw | ConvertFrom-Json
+            $TimeoutCount = @($SemgrepCoverage.errors | Where-Object { $_.type -eq 'Timeout' }).Count
+            $OtherErrorCount = @($SemgrepCoverage.errors | Where-Object { $_.type -ne 'Timeout' }).Count
+            if ($TimeoutCount -gt 0 -or $OtherErrorCount -gt 0) {
+                Write-ScanMessage WARN "Semgrep incomplete: $TimeoutCount timeouts; $OtherErrorCount other errors. See semgrep.json."
+            }
+            else {
+                Write-ScanMessage PASS 'Semgrep reported no analysis errors'
+            }
+        }
+        catch {
+            Write-ScanMessage WARN 'Semgrep coverage JSON could not be parsed'
+        }
+    }
+
+    Write-ScanMessage STEP 'Running Bandit' 
 
     $BanditJson = Join-Path $EvidencePath 'bandit.json'
     $BanditResult = Invoke-NativeEvidenceCommand `
