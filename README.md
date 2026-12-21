@@ -10,7 +10,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#base64toolps1) | [Base64Tool.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Base64Tool.ps1)
     - [Help](#test-feeds3ps1) | [Test-Feeds3.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Test-Feeds3.ps1)
     - [Help](#set-edgepqcmodeps1) | [Set-EdgePqcMode.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Set-EdgePqcMode.ps1)
-    - [Help](#check-artexsetup-v110ps1) | [Check-ArtexSetup-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup-v1.1.0.ps1)
+    - [Help](#check-artexsetupps1) | [Check-ArtexSetup.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Check-ArtexSetup.ps1)
     - [Help](#start-artexwebassessment-v110ps1) | [Start-ArtexWebAssessment-v1.1.0.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Start-ArtexWebAssessment-v1.1.0.ps1)
     - [Help](#domains2ipsipv4onlyps1) | [domains2ipsipv4Only.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/domains2ipsipv4Only.ps1)
     - [Help](#disablewindowsdefenderps1) | [DisableWindowsDefender.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/DisableWindowsDefender.ps1)
@@ -1410,7 +1410,7 @@ Run from the repository root:
 ```
 
 ---
-### `Check-ArtexSetup-v1.1.0.ps1`
+### `Check-ArtexSetup.ps1`
 
 Checks whether Docker Desktop and Ollama are installed and ready for a local ARTEX deployment. The script reports Git, Docker, Docker Compose, Ollama, LLM model, repository, branch, commit, container, and listener details. If ARTEX is not already present at the configured repository path, the script explains the expected location and asks before cloning it. Existing installations and running containers are handled without creating a duplicate clone.
 
@@ -1418,13 +1418,13 @@ Run the setup and open the local ARTEX interface:
 
 ```powershell
 Set-Location '.\generic'
-.\Check-ArtexSetup-v1.1.0.ps1 -OpenBrowser
+.\Check-ArtexSetup.ps1 -OpenBrowser
 ```
 
 Use a different repository location or installed Ollama model when required:
 
 ```powershell
-.\Check-ArtexSetup-v1.1.0.ps1 `
+.\Check-ArtexSetup.ps1 `
     -RepositoryPath 'C:\Tools\ARTEX' `
     -OllamaModel 'your-installed-model'
 ```
