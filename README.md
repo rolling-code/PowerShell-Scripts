@@ -16,6 +16,7 @@ Entries with documentation in this README jump to the corresponding section belo
     - [Help](#disablewindowsdefenderps1) | [DisableWindowsDefender.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/DisableWindowsDefender.ps1)
     - [Help](#kickoffps1) | [kickoff.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/kickoff.ps1)
     - [Help](#invoke-cveriskassessmentps1) | [Invoke-CveRiskAssessment.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-CveRiskAssessment.ps1)
+    - [Help](#easyps1---ease-external-attack-surface-risk-engine) | [easy.ps1 (EASE)](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/easy.ps1)
     - [Help](#invoke-peedeeeffpdftriage-v151ps1) | [Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/Invoke-PeeDeeEffPdfTriage-v1.5.1.ps1)
     - [Help](#setadaptormetricwired_highestps1) | [SetAdaptorMetricWired_Highest.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/SetAdaptorMetricWired_Highest.ps1)
     - [Help](#crt_enumps1) | [crt_enum.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/crt_enum.ps1)
@@ -1766,6 +1767,216 @@ The script is suitable for scheduled execution after interactive validation. A s
 ```powershell
 pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\Tools\PowerShell-Scripts\generic\Set-DynamicNrptDomainBlock.ps1" -NoProgress
 ```
+
+#### easy.ps1 - EASE (External Attack Surface Risk Engine)
+
+**Version:** v0.12.6 (version stored inside `generic/easy.ps1`)  
+**Source:** [generic/easy.ps1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/easy.ps1)  
+**Companion module:** [generic/AssetAttributionEngine.psm1](https://github.com/rolling-code/PowerShell-Scripts/blob/main/generic/AssetAttributionEngine.psm1)
+
+EASE is a PowerShell 7, evidence-first, external attack-surface investigation-priority engine. It processes **the entire supplied asset inventory**, normalizes hostnames and service labels, optionally resolves DNS and tests mapped TCP candidates, collects passive banners, correlates candidate products with NVD CPE/CVE records, enriches candidate intelligence with CISA KEV, VulnCheck KEV and FIRST EPSS, evaluates HTTP-path Cloudflare and managed-hosting evidence, and exports complete, auditable **CSV datasets**. EASE does not create a narrative security report or automatically launch exploits.
+
+> **Guiding principle:** One confirmed meaningful exposure should matter more than dozens of speculative CVE matches. The absence of a known CVE is **not** the absence of risk. A reachable database, RDP endpoint, SSH service, or administrative interface may warrant investigation even with no applicable CVE. Conversely, 100 candidate CVEs do not automatically outrank one independently confirmed, actively exploited vulnerability. **This is the design objective; see the implemented scoring and current applicability limitations below.**
+
+##### Workflow
+
+1. **Input CSV** (fixed, validated schema).
+2. **Normalize all assets** and recognized service labels.
+3. **Resolve DNS and correlate infrastructure** (when `-ResolveDns` is enabled).
+4. **Deduplicate eligible network checks** while preserving hostname-specific application evidence.
+5. **Validate TCP candidates** (when `-ValidateTcp` is enabled); eligible web hostnames with no mapped service candidates receive 80/443 candidates by default.
+6. **Collect passive service banners** (with `-IdentifyServices` and `-EnrichBanners`).
+7. **Identify candidate products and versions** from observed banners.
+8. **NVD CPE/CVE correlation**, using the shared module; a version/CPE match is not proof of an installed, vulnerable component.
+9. **CISA KEV / VulnCheck KEV / FIRST EPSS** enrichment of candidate CVEs.
+10. **Qualify CVE applicability and evidence confidence**, including optional operator evidence, without automatically promoting claims to confirmed vulnerabilities.
+11. **Evaluate observed exposure**, including hostname-aware HTTP/HTTPS responses, Cloudflare public-path evidence, and managed-platform attribution.
+12. **Calculate explainable investigation priority** using the tables below.
+13. **Export complete CSV datasets** for review, independent recalculation, filtering, and downstream assessment workflows.
+
+Stages depend on the selected switches and available evidence. DNS, TCP, banners, NVD, and HTTP checks are not all performed when their prerequisites or switches are absent. EASE is an investigation-priority tool, not a full vulnerability scanner.
+
+##### Input: fixed CSV columns
+
+Supply a UTF-8 CSV with **all seven exact headers** below. No column-map JSON or column-mapping parameter exists. EASE stops with an explicit missing-column error **before network activity** when the schema is invalid.
+
+| Required header | Purpose |
+|---|---|
+| `Asset Name` | Hostname or IP address to assess. |
+| `Service` | Inventory service label(s), e.g. `DB`, `FTP`, `Mail`, `DNS`, `Remote connection`, `VPN`. |
+| `Risk Score` | Source inventory metadata; **excluded from EASE's priority calculation**. |
+| `Importance` | Source business context; not independently verified or used as a scoring multiplier. |
+| `Tags` | Inventory context; not proof of a vulnerability. |
+| `Hosting Provider` | Source-provided hosting metadata; does not by itself establish patch responsibility. |
+| `Asset Type` | Source asset classification. |
+
+Example **synthetic** input (replace with an authorized inventory; these rows are illustrative, not observed assets):
+
+```csv
+Asset Name,Service,Risk Score,Importance,Tags,Hosting Provider,Asset Type
+example.org,DB,70,High,,Unknown,Domain
+portal.example.org,,20,Medium,,Unknown,Domain
+```
+
+EASE processes all supplied rows, but only recognized service labels generate their mapped candidates. When `-WebCoverage` is enabled (default), eligible hostname groups without mapped candidates receive TCP/80 and TCP/443. **It does not add both ports to every hostname**, and it does not perform UDP checks. TCP candidates are hypotheses about what to test, not assertions that a service is open.
+
+##### Usage (PowerShell 7)
+
+Place `easy.ps1` and `AssetAttributionEngine.psm1` together in `generic/`. The shared module centralizes NVD and threat-intelligence access, Cloudflare response interpretation, and hosting attribution. Internet access is needed for live feeds and external targets; API tokens are read from environment variables, not embedded in the repository.
+
+```powershell
+Set-Location '.\generic'
+.\easy.ps1 `
+    -AssetsCsv '.\assets.csv' `
+    -OutputFolder '.\EASE-Output' `
+    -ResolveDns `
+    -ValidateTcp `
+    -IdentifyServices `
+    -EnrichBanners `
+    -TcpTimeoutMilliseconds 1500 `
+    -DelayMilliseconds 100
+```
+
+For authenticated VulnCheck KEV and NVD API access, configure the environment variables `VULNCHECK_API_TOKEN` and `NVD_API_KEY` in your session when available. Never commit credentials, production inventories, or scan results.
+
+**Selected options:**
+
+| Parameter | Behavior / default |
+|---|---|
+| `-AssetsCsv` | **Required** fixed-schema input CSV. |
+| `-OutputFolder` | CSV destination; default `EASE-Output` under the current directory. |
+| `-ResolveDns` | Enable DNS resolution and IP correlation. |
+| `-ValidateTcp` | Enable mapped TCP connectivity checks. |
+| `-IdentifyServices` | Enable passive service-identification work. |
+| `-EnrichBanners` | Enable banner-based product and NVD candidate enrichment. |
+| `-WebCoverage` | Enabled by default; add web candidates only for eligible hostname groups without mapped ports. |
+| `-HttpTimeoutSeconds` | HTTP timeout, default **8** (allowed 2–60). |
+| `-TcpTimeoutMilliseconds` | TCP timeout, default **1,500 ms** (allowed 100–10,000). |
+| `-DelayMilliseconds` | Delay between network checks, default **100 ms**. |
+| `-MaxTcpChecks` / `-MaxBannerChecks` / `-MaxNvdProductLookups` | **0 means unlimited** (default); nonzero values bound their respective work. |
+| `-ApplicabilityEvidenceCsv` | Optional operator-supplied CVE prerequisite/evidence input. |
+| `-EnrichCvesCsv` | Optional independently sourced `Asset,CPE` CSV for candidate enrichment. |
+| `-ForceFeedRefresh` | Refresh shared threat-intelligence feed caches. |
+
+##### Explainable investigation-priority scoring
+
+**Current v0.12.6 formula** (prior to any independently confirmed-applicability override):
+
+`Priority = max(0, 100 × T + 2 × W + min(8, 2 × N) + min(4, K) − C − H)`
+
+The components are *investigation-priority points*, not CVSS, a probability, or an independently calibrated risk measure. Candidate-CVE **counts contribute zero points**; the input `Risk Score` contributes zero points.
+
+**Evidence tier `T` (dominant term)**
+
+| T | Exported `RiskPriorityTier` | Meaning | Base points |
+|---:|---|---|---:|
+| 0 | `NotTested` | No TCP checks performed; exposure unknown, **not safe**. | 0 |
+| 1 | `TestedInconclusive` | TCP checks attempted; reachability not established. | 100 |
+| 2 | `ObservedReachability` | At least one TCP connection succeeded; protocol security unverified. | 200 |
+| 3 | `SensitiveEndpointReachable` | TCP succeeded on a mapped sensitive candidate port. | 300 |
+
+A reachable port is **not** proof of exploitable software or successful authentication. Tier 3 outranks lower tiers because direct evidence of sensitive reachability dominates candidate intelligence. The optional applicability path reserves a `ConfirmedApplicableVulnerability` tier with a score floor of **400**, but the built-in evidence classifier currently produces `Likely`, `Inconclusive`, or `NotApplicable`, **not automatic `Confirmed`**. Thus this override is not demonstrated by the default run and should not be presented as fully validated.
+
+**Highest reachable-port weight `W`** (take the maximum, not the sum)
+
+| W | TCP ports | Context |
+|---:|---|---|
+| 10 | 3389, 1433, 3306, 5432, 445, 2375, 6379 | RDP, database, SMB, Docker, Redis candidates. |
+| 9 | 5985, 5986, 9200 | WinRM and Elasticsearch candidates. |
+| 8 | 135, 5900 | RPC endpoint mapper, VNC candidates. |
+| 7 | 22, 2222 | SSH candidates. |
+| 6 | 21 | FTP candidate. |
+| 5 | 5357 | Windows service candidate. |
+| 3 | 443 | HTTPS candidate. |
+| 2 | 80, 25, 465, 587, 993, 53 | HTTP, mail, DNS candidates. |
+| 2 | Other reachable candidate port | Default fallback weight. |
+
+**Distinct sensitive ports `N`**
+
+| Distinct reachable sensitive-port count | `min(8, 2 × N)` |
+|---:|---:|
+| 0 | 0 |
+| 1 | 2 |
+| 2 | 4 |
+| 3 | 6 |
+| 4 or more | 8 (cap) |
+
+Sensitive ports counted for `N`: **21, 22, 135, 445, 1433, 2222, 2375, 3306, 3389, 5432, 5357, 5900, 5985, 5986, 6379, 9200**. Duplicate aliases or multiple CVE matches do not increase this distinct-port term.
+
+**Threat-intelligence tie-break `K`**
+
+| Candidate signal | Raw signal | Actual maximum contribution |
+|---|---:|---:|
+| One or more **direct** candidate CISA KEV matches | 8 | **4** |
+| Otherwise, one or more direct candidate VulnCheck KEV matches | 5 | **4** |
+| Otherwise, highest direct candidate FIRST EPSS probability ≥ 50% | 3 | **3** |
+| Otherwise, highest direct candidate FIRST EPSS probability ≥ 10% | 1 | **1** |
+| No qualifying direct candidate intelligence | 0 | **0** |
+
+These rules are **exclusive**: EASE selects the first qualifying tier, rather than adding all matches. The final `min(4, K)` cap ensures that speculative CVE intelligence cannot cross a 100-point exposure-evidence tier. A shared-IP CVE correlation is not automatically a direct match for another virtual host. **CISA KEV inclusion indicates known exploitation of a vulnerability, not that the assessed asset is vulnerable.** FIRST EPSS is a forecast, not a validation test.
+
+**Compensating-context adjustments `C` and `H`**
+
+| Adjustment | Points | Eligibility and limits |
+|---|---:|---|
+| `C`: Cloudflare HTTP path | −2 | At least one observed HTTP response confirms Cloudflare traversal, all *observed* HTTP responses are consistent with Cloudflare, and the group has **no reachable non-web port**. Inconclusive HTTP requests do not themselves cancel confirmed evidence. |
+| `H`: Managed web-platform attribution | −2 | At least one observed response has strong/high-confidence managed-platform attribution (e.g. managed WordPress); group has **no reachable non-web port**. Other HTTP ports need not repeat the same fingerprint. Generic cloud ownership alone does not qualify. |
+| Combined maximum | **−4** | Applied only to eligible web-only groups. Never discounts reachable SSH, FTP, RDP, database, or other non-web ports at group level. |
+
+Cloudflare traversal **does not prove** WAF enforcement, Cloudflare Access, origin isolation, or protection of non-HTTP ports. Provider-managed hosting **does not prove** that a particular WordPress plugin, custom application, runtime, or CVE is patched. Both are small *triage adjustments*, not vulnerability-severity reductions. The public HTTP check preserves hostname/Host and HTTPS SNI; it does not independently test direct-origin reachability.
+
+**Worked examples (illustrative, not real scan findings)**
+
+| Observations | Calculation | Priority |
+|---|---|---:|
+| Reachable TCP/3306 and TCP/22, no qualifying KEV/EPSS | `300 + 2×10 + 2×2` | **324** |
+| Reachable HTTPS/443 only, confirmed Cloudflare, strongly attributed managed platform | `200 + 2×3 − 2 − 2` | **202** |
+| Reachable SSH/22 with candidate CISA KEV, no verified applicable CVE | `300 + 2×7 + 2 + 4` | **320** |
+| No TCP checks | `0` | **0 (unknown, not safe)** |
+
+##### Applicability and evidence confidence
+
+- **Confirmed:** Independently reproduced exposure or applicability supported by specific, reviewable evidence. The current optional CVE evidence classifier does **not** automatically produce `Confirmed` from operator-supplied flags.
+- **Likely:** Prerequisites or reproduction are reported but require independent verification.
+- **Inconclusive:** Insufficient evidence, failed checks, unknown patch state, or candidate-only CPE/CVE correlation.
+- **NotApplicable:** Available evidence indicates an affected prerequisite is absent or a vendor fix is applied; validate the supplied evidence source.
+- **Not detected:** A check did not identify the condition. This does not establish confirmed absence.
+
+Optional `-ApplicabilityEvidenceCsv` expects `Asset,CVE,ProductPresent,VersionAffected,ConfigurationAffected,Reachable,VendorFixApplied,Reproduced,EvidenceReference`. The current classifier never turns a supplied `Reproduced=True` into independently confirmed exploitability. Optional `-EnrichCvesCsv` expects `Asset,CPE` and provides candidate enrichment, not a verified vulnerability inventory.
+
+##### CSV outputs and coverage
+
+EASE writes timestamped CSVs into `-OutputFolder` (the specific set depends on enabled stages and available evidence):
+
+| Export prefix | Contents |
+|---|---|
+| `EASE-RankedAssets-*` | Complete ranked asset-group inventory and scoring fields; **not limited to Top 20**. |
+| `EASE-RankingEvidence-*` | Compact per-group scoring and evidence explanation. |
+| `EASE-ValidationCoverage-*` | Coverage and attempted/unattempted validation context. |
+| `EASE-ValidationQueue-*` | Candidate checks and planned execution. |
+| `EASE-TcpValidation-*` | TCP attempt status and endpoint evidence. |
+| `EASE-DnsEvidence-*` | DNS resolution results. |
+| `EASE-Endpoints-*` | Endpoint correlation and canonicalization. |
+| `EASE-InfrastructureCorrelation-*` / `EASE-InfrastructureClusters-*` | Shared-IP relationships and hostname groups; not proof of shared application ownership. |
+| `EASE-ServiceBanners-*` | Passive service/version observations. |
+| `EASE-HttpEvidence-*` | HTTP status, Cloudflare response indicators, provider/managed-platform attribution, and uncertainty. |
+| `EASE-CveCandidates-*` / `EASE-VulnerabilityApplicability-*` | Candidate CVE and applicability dispositions when available. |
+| `EASE-Errors-*` / `EASE-LastFailure.csv` | Error and unexpected-failure diagnostics when applicable. |
+| `*-Checkpoint-*` | Stage 1 DNS/TCP/banner checkpoint files saved before vulnerability enrichment. |
+
+For a Top 20 view, sort `EASE-RankedAssets-*` by numeric `Rank` and export the first 20 rows. **This is a downstream view of the complete ranking, not a scan limit.** Different hostnames on shared IPs can occupy separate ranks; correlate infrastructure and preserve virtual-host/application differences before merging with another tool's Top 20.
+
+##### Limitations and safe interpretation
+
+- **TCP success proves connection reachability at test time, not protocol authentication, exploitable vulnerability, or organizational ownership.** No UDP testing is performed.
+- Web coverage adds 80/443 only for eligible hostnames without mapped service candidates; it is not universal web-port coverage for every host.
+- Passive banners and upstream versions may be misleading, particularly where vendor backports or managed platforms are involved.
+- NVD CPE/CVE, KEV, and EPSS are **candidate intelligence** until affected versions, configuration, prerequisites, reachability, and impact are verified.
+- The input `Risk Score`, `Importance`, and source tags are context, not EASE's computed risk. Business impact is not independently established.
+- A low score caused by missing checks is **not evidence of safety**. Coverage gaps and inconclusive checks must remain visible.
+- EASE does not validate Cloudflare WAF enforcement, direct-origin bypass, anonymous FTP authentication, administrative login behavior, or application-layer exploitation. Use specialized authorized validation tools for those questions.
+- Some endpoints may resolve to shared CDNs, shared hosting, or private IPs. Shared addresses are correlation leads, not proof of identical applications or operational ownership.
+- Run active TCP/HTTP validation only within approved scope and with suitable rate limits and SOC coordination. Keep output inventories and evidence out of public Git repositories.
 
 ### `Invoke-CveRiskAssessment.ps1`
 
