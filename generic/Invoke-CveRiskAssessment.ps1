@@ -48,7 +48,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$ScriptVersion = '2.7.3'
+$ScriptVersion = '2.7.4'
 $MaximumContextualRiskScore = 22
 $ExposurePoints = [ordered]@{
     Internet = 6
@@ -145,66 +145,6 @@ function Test-CacheFresh {
     if ($ForceFeedRefresh -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     $Age = [datetime]::UtcNow - (Get-Item -LiteralPath $Path).LastWriteTimeUtc
     return $Age.TotalHours -le $MaximumCacheAgeHours
-}
-
-function Get-EnglishDescription {
-    param($CveObject)
-    foreach ($Description in @(Get-SafeProperty $CveObject 'descriptions')) {
-        if ([string](Get-SafeProperty $Description 'lang') -eq 'en') { return [string](Get-SafeProperty $Description 'value') }
-    }
-    return ''
-}
-
-function Get-PrimaryCvss {
-    param($Metrics)
-    $Candidates = @(
-        @{ Name='cvssMetricV40'; Version='4.0' },
-        @{ Name='cvssMetricV31'; Version='3.1' },
-        @{ Name='cvssMetricV30'; Version='3.0' },
-        @{ Name='cvssMetricV2'; Version='2.0' }
-    )
-    foreach ($Candidate in $Candidates) {
-        $Entries = @(Get-SafeProperty $Metrics $Candidate.Name)
-        if ($Entries.Count -eq 0) { continue }
-        $Preferred = @($Entries | Where-Object { [string](Get-SafeProperty $_ 'type') -eq 'Primary' } | Select-Object -First 1)
-        $Entry = if ($Preferred.Count -gt 0) { $Preferred[0] } else { $Entries[0] }
-        $CvssData = Get-SafeProperty $Entry 'cvssData'
-        if ($null -eq $CvssData) { continue }
-        return [pscustomobject]@{
-            Version = $Candidate.Version
-            BaseScore = Get-SafeProperty $CvssData 'baseScore'
-            Severity = Get-SafeProperty $CvssData 'baseSeverity'
-            Vector = Get-SafeProperty $CvssData 'vectorString'
-            Source = Get-SafeProperty $Entry 'source'
-        }
-    }
-    return [pscustomobject]@{ Version=''; BaseScore=$null; Severity=''; Vector=''; Source='' }
-}
-
-function Get-NvdEvidence {
-    param([Parameter(Mandatory)][string]$CveId, [Parameter(Mandatory)][int]$Position, [Parameter(Mandatory)][int]$Total)
-    if ($SkipNvd) { return $null }
-    Write-InfoMessage "[$Position/$Total] Retrieving NVD record for $CveId"
-    $Headers = @{ 'User-Agent' = $UserAgent }
-    if (-not [string]::IsNullOrWhiteSpace($NvdApiKey)) { $Headers.apiKey = $NvdApiKey }
-    $Uri = "${NvdBaseUri}?cveId=$([uri]::EscapeDataString($CveId))"
-    try {
-        $Response = Invoke-RestMethod -Method Get -Uri $Uri -Headers $Headers -MaximumRetryCount 3 -RetryIntervalSec 2
-        $Vulnerabilities = @(Get-SafeProperty $Response 'vulnerabilities')
-        if ($Vulnerabilities.Count -eq 0) { return $null }
-        return Get-SafeProperty $Vulnerabilities[0] 'cve'
-    }
-    catch {
-        Add-CollectionError -Stage 'NVD' -CveId $CveId -Message $_.Exception.Message
-        Write-WarnMessage "NVD lookup failed for $CveId; continuing."
-        return $null
-    }
-    finally {
-        if ($Position -lt $Total) {
-            $Delay = if ([string]::IsNullOrWhiteSpace($NvdApiKey)) { 6.1 } else { 0.7 }
-            Start-Sleep -Milliseconds ([int]($Delay * 1000))
-        }
-    }
 }
 
 function Normalize-ContextValue {
@@ -444,8 +384,17 @@ foreach ($CveId in $Cves) {
     $EpssEntry = if ($EpssByCve.ContainsKey($CveId)) { $EpssByCve[$CveId] } else { $null }
     $EpssScore = if ($EpssEntry) { [double](Get-SafeProperty $EpssEntry 'epss') } else { $null }
     $EpssPercentile = if ($EpssEntry) { [double](Get-SafeProperty $EpssEntry 'percentile') } else { $null }
-    $NvdCve = Get-NvdEvidence -CveId $CveId -Position $Index -Total $Cves.Count
-    $Cvss = if ($NvdCve) { Get-PrimaryCvss -Metrics (Get-SafeProperty $NvdCve 'metrics') } else { [pscustomobject]@{ Version=''; BaseScore=$null; Severity=''; Vector=''; Source='' } }
+    $NvdCve = $null
+    if (-not $SkipNvd) {
+        try {
+            Write-InfoMessage "[$Index/$($Cves.Count)] Retrieving NVD record for $CveId"
+            $NvdCve = Get-SharedNvdCve -CveId $CveId -ApiKey $NvdApiKey -CacheDirectory (Join-Path $CacheDirectory 'NVD') -MaximumCacheAgeHours $MaximumCacheAgeHours -ForceRefresh:$ForceFeedRefresh
+        } catch {
+            Add-CollectionError -Stage 'NVD' -CveId $CveId -Message $_.Exception.Message
+            Write-WarnMessage "NVD lookup failed for $CveId; continuing."
+        }
+    }
+    $Cvss = if ($NvdCve) { Get-SharedNvdCvss -Metrics (Get-SafeProperty $NvdCve 'metrics') } else { [pscustomobject]@{ Version=''; BaseScore=$null; Severity=''; Vector=''; Source='' } }
     $Contexts = @(Get-ContextsForCve -CveId $CveId -ContextMap $ContextMap)
     if ($Contexts.Count -eq 0) { $Contexts = @($null) }
     foreach ($Context in $Contexts) {
@@ -467,7 +416,7 @@ foreach ($CveId in $Cves) {
         NvdStatus = if ($NvdCve) { Get-SafeProperty $NvdCve 'vulnStatus' } else { 'NotReturned' }
         Published = if ($NvdCve) { Get-SafeProperty $NvdCve 'published' } else { $null }
         LastModified = if ($NvdCve) { Get-SafeProperty $NvdCve 'lastModified' } else { $null }
-        Description = if ($NvdCve) { Get-EnglishDescription $NvdCve } else { '' }
+        Description = if ($NvdCve) { Get-SharedNvdDescription $NvdCve } else { '' }
         CvssVersion = $Cvss.Version
         CvssBaseScore = $Cvss.BaseScore
         CvssSeverity = $Cvss.Severity

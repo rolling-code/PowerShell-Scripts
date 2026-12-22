@@ -2,7 +2,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:EngineVersion = '2.6.0'
+$script:EngineVersion = '2.7.0'
 $script:Catalog = $null
 $script:CacheDirectory = $null
 $script:TimeoutSeconds = 20
@@ -561,4 +561,97 @@ function Get-SharedCveIntelligence {
     }
 }
 
-Export-ModuleMember -Function Initialize-AssetAttributionEngine,Get-AssetProviderAttribution,Get-ExplicitAssetManagement,Write-AttributionStatus,Get-SharedThreatIntelligence,Get-SharedCloudflareEvidence,Import-SharedHostTargets,Get-SharedCveIntelligence
+
+# Shared NVD API 2.0 client. All NVD calls are centralized here.
+$script:NvdLastRequestUtc = [datetime]::MinValue
+function Invoke-SharedNvdRequest {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][ValidateSet('cves','cpes')][string]$Resource,
+          [Parameter(Mandatory)][hashtable]$Parameters,
+          [string]$ApiKey=$env:NVD_API_KEY,
+          [string]$CacheDirectory=(Join-Path ([IO.Path]::GetTempPath()) 'SharedNvdCache'),
+          [ValidateRange(0,168)][int]$MaximumCacheAgeHours=24,
+          [switch]$ForceRefresh)
+    $base="https://services.nvd.nist.gov/rest/json/$Resource/2.0"
+    $query=(@($Parameters.Keys | Sort-Object | ForEach-Object { '{0}={1}' -f [uri]::EscapeDataString([string]$_),[uri]::EscapeDataString([string]$Parameters[$_]) })) -join '&'
+    $uri="$base`?$query"
+    New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
+    $hash=[Security.Cryptography.SHA256]::Create()
+    try { $digest=[Convert]::ToHexString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($uri))).ToLowerInvariant() } finally { $hash.Dispose() }
+    $path=Join-Path $CacheDirectory "nvd-$digest.json"
+    if ((Test-Path -LiteralPath $path) -and -not $ForceRefresh -and (([datetime]::UtcNow-(Get-Item -LiteralPath $path).LastWriteTimeUtc).TotalHours -le $MaximumCacheAgeHours)) {
+        return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    }
+    $headers=@{'User-Agent'='AssetAttributionEngine-NVD/2.7.0'}
+    if (-not [string]::IsNullOrWhiteSpace($ApiKey)) { $headers.apiKey=$ApiKey }
+    $delay=if ($headers.ContainsKey('apiKey')) { 700 } else { 6100 }
+    $elapsed=([datetime]::UtcNow-$script:NvdLastRequestUtc).TotalMilliseconds
+    if ($elapsed -lt $delay) { Start-Sleep -Milliseconds ([int][math]::Ceiling($delay-$elapsed)) }
+    $script:NvdLastRequestUtc=[datetime]::UtcNow
+    try {
+        $response=Invoke-RestMethod -Method Get -Uri $uri -Headers $headers -TimeoutSec 90 -MaximumRetryCount 3 -RetryIntervalSec 2 -ErrorAction Stop
+        $tmp="$path.download"
+        $response | ConvertTo-Json -Depth 60 | Set-Content -LiteralPath $tmp -Encoding utf8
+        Move-Item -LiteralPath $tmp -Destination $path -Force
+        return $response
+    } catch {
+        if (Test-Path -LiteralPath $path) {
+            Write-Warning "NVD refresh failed; using stale cached response: $($_.Exception.Message)"
+            return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        }
+        throw
+    }
+}
+function Get-SharedNvdCve {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][ValidatePattern('^CVE-\d{4}-\d{4,}$')][string]$CveId,
+          [string]$ApiKey=$env:NVD_API_KEY,[string]$CacheDirectory=(Join-Path ([IO.Path]::GetTempPath()) 'SharedNvdCache'),[int]$MaximumCacheAgeHours=24,[switch]$ForceRefresh)
+    $response=Invoke-SharedNvdRequest -Resource cves -Parameters @{cveId=$CveId} -ApiKey $ApiKey -CacheDirectory $CacheDirectory -MaximumCacheAgeHours $MaximumCacheAgeHours -ForceRefresh:$ForceRefresh
+    $items=@($response.vulnerabilities)
+    if ($items.Count -eq 0) { return $null }
+    return $items[0].cve
+}
+function Get-SharedNvdCpes {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Keyword,[string]$ApiKey=$env:NVD_API_KEY,[string]$CacheDirectory=(Join-Path ([IO.Path]::GetTempPath()) 'SharedNvdCache'),[int]$MaximumCacheAgeHours=24,[switch]$ForceRefresh,[ValidateRange(1,2000)][int]$ResultsPerPage=100)
+    $start=0
+    do {
+        $response=Invoke-SharedNvdRequest -Resource cpes -Parameters @{keywordSearch=$Keyword;startIndex=$start;resultsPerPage=$ResultsPerPage} -ApiKey $ApiKey -CacheDirectory $CacheDirectory -MaximumCacheAgeHours $MaximumCacheAgeHours -ForceRefresh:$ForceRefresh
+        foreach($item in @($response.products)) { if ($null -ne $item) { $item } }
+        $start += [int]$response.resultsPerPage
+    } while ($start -lt [int]$response.totalResults -and [int]$response.resultsPerPage -gt 0)
+}
+function Get-SharedNvdProductCves {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$CpeName,[string]$ApiKey=$env:NVD_API_KEY,[string]$CacheDirectory=(Join-Path ([IO.Path]::GetTempPath()) 'SharedNvdCache'),[int]$MaximumCacheAgeHours=24,[switch]$ForceRefresh,[ValidateRange(1,2000)][int]$ResultsPerPage=100)
+    if ($CpeName -notmatch '^cpe:2\.3:[aho]:[^:]+:[^:]+:[^:*]+:') { throw 'A product-specific CPE 2.3 with vendor, product and version is required.' }
+    $start=0
+    do {
+        $response=Invoke-SharedNvdRequest -Resource cves -Parameters @{cpeName=$CpeName;startIndex=$start;resultsPerPage=$ResultsPerPage} -ApiKey $ApiKey -CacheDirectory $CacheDirectory -MaximumCacheAgeHours $MaximumCacheAgeHours -ForceRefresh:$ForceRefresh
+        foreach($item in @($response.vulnerabilities)) { if ($null -ne $item) { $item.cve } }
+        $start += [int]$response.resultsPerPage
+    } while ($start -lt [int]$response.totalResults -and [int]$response.resultsPerPage -gt 0)
+}
+function Get-SharedNvdDescription {
+    [CmdletBinding()]
+    param([AllowNull()]$CveObject)
+    if ($null -eq $CveObject) { return '' }
+    foreach ($description in @($CveObject.descriptions)) { if ($null -ne $description -and $description.lang -eq 'en') { return [string]$description.value } }
+    return ''
+}
+function Get-SharedNvdCvss {
+    [CmdletBinding()]
+    param([AllowNull()]$Metrics)
+    foreach ($candidate in @(@{Name='cvssMetricV40';Version='4.0'},@{Name='cvssMetricV31';Version='3.1'},@{Name='cvssMetricV30';Version='3.0'},@{Name='cvssMetricV2';Version='2.0'})) {
+        $entries=@(Get-SafeProperty $Metrics $candidate.Name | Where-Object { $null -ne $_ })
+        if ($entries.Count -eq 0) { continue }
+        $preferred=@($entries | Where-Object { $_.type -eq 'Primary' } | Select-Object -First 1)
+        $entry=if ($preferred.Count -gt 0) { $preferred[0] } else { $entries[0] }
+        $data=Get-SafeProperty $entry 'cvssData'
+        if ($null -eq $data) { continue }
+        return [pscustomobject]@{Version=$candidate.Version;BaseScore=(Get-SafeProperty $data 'baseScore');Severity=(Get-SafeProperty $data 'baseSeverity');Vector=(Get-SafeProperty $data 'vectorString');Source=(Get-SafeProperty $entry 'source')}
+    }
+    return [pscustomobject]@{Version='';BaseScore=$null;Severity='';Vector='';Source=''}
+}
+
+Export-ModuleMember -Function Initialize-AssetAttributionEngine,Get-AssetProviderAttribution,Get-ExplicitAssetManagement,Write-AttributionStatus,Get-SharedThreatIntelligence,Get-SharedCloudflareEvidence,Import-SharedHostTargets,Get-SharedCveIntelligence,Get-SharedNvdCve,Get-SharedNvdCpes,Get-SharedNvdProductCves,Get-SharedNvdCvss,Get-SharedNvdDescription
